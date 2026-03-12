@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wind Turbine Digital Twin — Domain Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07090c;
+    --surface: #0d1117;
+    --surface2: #131b24;
+    --surface3: #1a2433;
+    --border: #1e2d3d;
+    --border2: #2a3f54;
+    --text: #d8e8f0;
+    --muted: #5a7a90;
+    --subtle: #243444;
+
+    --green:  #22d45a;
+    --green-dim:    rgba(34,212,90,0.10);
+    --green-border: rgba(34,212,90,0.25);
+
+    --blue:  #38b6ff;
+    --blue-dim:    rgba(56,182,255,0.10);
+    --blue-border: rgba(56,182,255,0.25);
+
+    --amber: #f59e0b;
+    --amber-dim:    rgba(245,158,11,0.10);
+    --amber-border: rgba(245,158,11,0.25);
+
+    --purple: #a78bfa;
+    --purple-dim:    rgba(167,139,250,0.10);
+    --purple-border: rgba(167,139,250,0.25);
+
+    --red:  #ef4444;
+    --red-dim:    rgba(239,68,68,0.10);
+    --red-border: rgba(239,68,68,0.25);
+
+    --pi: #c84b9e; /* Raspberry Pi pink */
+    --pi-dim:    rgba(200,75,158,0.10);
+    --pi-border: rgba(200,75,158,0.30);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* scanline texture */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.025) 2px, rgba(0,0,0,0.025) 4px
+    );
+    pointer-events: none; z-index: 999;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .brand-icon {
+    width: 42px; height: 42px;
+    border: 1.5px solid var(--green-border);
+    border-radius: 8px;
+    background: var(--green-dim);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .brand-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 17px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted);
+    letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1px;
+  }
+
+  .header-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+  .scope-pill {
+    display: flex; align-items: center; gap: 7px;
+    padding: 4px 13px;
+    border: 1px solid var(--pi-border);
+    border-radius: 3px;
+    background: var(--pi-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--pi);
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+
+  .scope-pill::before {
+    content: '';
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--pi);
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  .l-item {
+    display: flex; align-items: center; gap: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted); letter-spacing: 0.07em;
+  }
+
+  .l-pip { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* ── TABS ── */
+  .tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; overflow-x: auto; scrollbar-width: none;
+    position: sticky; top: 0; z-index: 80;
+  }
+
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    padding: 13px 26px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); cursor: pointer;
+    border: none; background: none;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap; transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* ── SECTIONS ── */
+  .section { display: none; }
+  .section.active { display: block; animation: fadeIn 0.25s ease; }
+
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(8px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .pad { padding: 36px 44px; }
+
+  /* ── SECTION HEADER ── */
+  .sh { margin-bottom: 32px; }
+
+  .sh-eye {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--green); margin-bottom: 7px;
+  }
+
+  .sh-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 34px; font-weight: 800;
+    letter-spacing: 0.02em; text-transform: uppercase;
+    line-height: 1; margin-bottom: 8px;
+  }
+
+  .sh-sub {
+    font-size: 13px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-weight: 300;
+    max-width: 700px; line-height: 1.75;
+  }
+
+  /* ── CALLOUT ── */
+  .callout {
+    background: var(--surface2);
+    border-left: 3px solid var(--green);
+    border-radius: 0 6px 6px 0;
+    padding: 13px 18px;
+    font-size: 13px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-weight: 300;
+    line-height: 1.75; margin-bottom: 28px; max-width: 860px;
+  }
+
+  .callout strong { color: var(--text); }
+
+  .callout.pi { border-left-color: var(--pi); }
+  .callout.amber { border-left-color: var(--amber); }
+
+  /* ── TECH STACK BANNER ── */
+  .tech-stack {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 32px;
+  }
+
+  .tech-chip {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: var(--surface2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted); letter-spacing: 0.07em;
+  }
+
+  .tech-chip .tc-icon { font-size: 16px; }
+  .tech-chip.hi { border-color: var(--pi-border); color: var(--pi); background: var(--pi-dim); }
+  .tech-chip.green { border-color: var(--green-border); color: var(--green); background: var(--green-dim); }
+
+  /* ── DOMAIN TYPE BLOCK ── */
+  .type-block { margin-bottom: 44px; }
+
+  .type-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 18px; padding-bottom: 11px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .type-pill {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 3px 12px; border-radius: 2px; border: 1px solid;
+  }
+
+  .type-pill.core    { color: var(--green);  border-color: var(--green-border);  background: var(--green-dim);  }
+  .type-pill.support { color: var(--blue);   border-color: var(--blue-border);   background: var(--blue-dim);   }
+  .type-pill.generic { color: var(--amber);  border-color: var(--amber-border);  background: var(--amber-dim);  }
+  .type-pill.ext     { color: var(--purple); border-color: var(--purple-border); background: var(--purple-dim); }
+
+  .type-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted); letter-spacing: 0.1em;
+  }
+
+  .type-desc { font-size: 13px; color: var(--muted); margin-left: auto; font-family: 'JetBrains Mono', monospace; font-weight: 300; }
+
+  /* ── DOMAIN CARDS ── */
+  .domains-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+  }
+
+  .dcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px; overflow: hidden;
+    cursor: pointer; transition: all 0.2s;
+    position: relative;
+  }
+
+  .dcard::before {
+    content: '';
+    position: absolute; top:0; left:0;
+    width: 3px; height: 100%;
+  }
+
+  .dcard.core::before    { background: var(--green); }
+  .dcard.support::before { background: var(--blue); }
+  .dcard.generic::before { background: var(--amber); }
+  .dcard.ext::before     { background: var(--purple); }
+
+  .dcard:hover { border-color: var(--border2); transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,0.4); }
+  .dcard.open  { border-color: var(--green-border); }
+
+  .dcard-head {
+    padding: 15px 16px 13px 20px;
+    display: flex; align-items: flex-start;
+    justify-content: space-between; gap: 10px;
+  }
+
+  .dcard-icon { font-size: 24px; margin-bottom: 5px; }
+
+  .dcard-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 16px; font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+
+  .dcard-tagline {
+    font-size: 12px; color: var(--muted);
+    margin-top: 3px; line-height: 1.5;
+    font-family: 'JetBrains Mono', monospace; font-weight: 300;
+  }
+
+  .expand-icon {
+    font-size: 18px; color: var(--muted); flex-shrink: 0;
+    transition: transform 0.2s; margin-top: 2px;
+  }
+
+  .dcard.open .expand-icon { transform: rotate(45deg); color: var(--green); }
+
+  .dcard-detail {
+    display: none;
+    padding: 0 16px 16px 20px;
+    border-top: 1px solid var(--border);
+    padding-top: 13px;
+  }
+
+  .dcard.open .dcard-detail { display: block; }
+
+  /* Pi hardware row */
+  .pi-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; margin-bottom: 12px;
+    background: var(--pi-dim);
+    border: 1px solid var(--pi-border);
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--pi); line-height: 1.5;
+  }
+
+  .detail-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 6px; margin-top: 10px;
+  }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .dtag {
+    padding: 2px 8px; border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  }
+
+  .dtag.event  { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); color: #f0c060; }
+  .dtag.agg    { background: rgba(56,182,255,0.10); border: 1px solid rgba(56,182,255,0.20); color: #80d0ff; }
+  .dtag.actor  { background: rgba(34,212,90,0.08);  border: 1px solid rgba(34,212,90,0.20);  color: #80e8a0; }
+  .dtag.sensor { background: var(--pi-dim); border: 1px solid var(--pi-border); color: var(--pi); }
+
+  /* ── CONTEXT MAP ── */
+  .ctx-canvas {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+    min-height: 600px;
+  }
+
+  .ctx-canvas::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 44px 44px;
+    opacity: 0.35;
+  }
+
+  /* SVG connection lines */
+  .ctx-svg {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    z-index: 1; pointer-events: none;
+  }
+
+  /* Context nodes */
+  .ctx-node {
+    position: absolute;
+    border-radius: 6px;
+    padding: 12px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1.5px solid;
+    z-index: 3;
+    min-width: 118px;
+  }
+
+  .ctx-node:hover {
+    transform: scale(1.07);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+    z-index: 10;
+  }
+
+  .ctx-node.core    { background: var(--green-dim);  border-color: var(--green);  color: var(--green);  }
+  .ctx-node.support { background: var(--blue-dim);   border-color: var(--blue);   color: var(--blue);   }
+  .ctx-node.generic { background: var(--amber-dim);  border-color: var(--amber);  color: var(--amber);  }
+  .ctx-node.ext     { background: var(--purple-dim); border-color: var(--purple); color: var(--purple); }
+  .ctx-node.hw      { background: var(--pi-dim);     border-color: var(--pi);     color: var(--pi);     }
+
+  .ctx-node.dimmed { opacity: 0.18; pointer-events: none; }
+  .ctx-node.lit    { box-shadow: 0 0 20px rgba(34,212,90,0.2); }
+
+  .cn-icon { font-size: 20px; margin-bottom: 4px; }
+  .cn-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 0.07em; text-transform: uppercase;
+    line-height: 1.2;
+  }
+
+  .cn-rel {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; opacity: 0.75; margin-top: 3px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Hub */
+  .ctx-hub {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 128px; height: 128px;
+    border-radius: 50%;
+    background: var(--green-dim);
+    border: 2px solid var(--green);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 0.07em; text-transform: uppercase;
+    color: var(--green); text-align: center;
+    box-shadow: 0 0 48px rgba(34,212,90,0.1),
+                0 0 0 14px rgba(34,212,90,0.03);
+    z-index: 5;
+  }
+
+  .ctx-hub-icon { font-size: 26px; margin-bottom: 5px; }
+
+  /* Map legend */
+  .map-legend {
+    position: absolute; bottom: 16px; left: 20px;
+    display: flex; flex-direction: column; gap: 5px;
+    z-index: 4;
+  }
+
+  .ml-item {
+    display: flex; align-items: center; gap: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted); letter-spacing: 0.07em;
+  }
+
+  .ml-line {
+    width: 24px; height: 2px; border-radius: 1px; flex-shrink: 0;
+  }
+
+  /* ── RELATIONSHIPS TABLE ── */
+  .rel-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .rel-table th {
+    background: var(--surface2);
+    padding: 11px 16px;
+    text-align: left;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.15em;
+    text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+
+  .rel-table td {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top; line-height: 1.65;
+    font-size: 13px;
+  }
+
+  .rel-table tr:last-child td { border-bottom: none; }
+  .rel-table tr:hover td { background: var(--surface2); }
+
+  .pat {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 2px; white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+  }
+
+  .pat.acl    { border-color: var(--purple-border); color: var(--purple); background: var(--purple-dim); }
+  .pat.pub    { border-color: var(--green-border);  color: var(--green);  background: var(--green-dim);  }
+  .pat.cs     { border-color: var(--blue-border);   color: var(--blue);   background: var(--blue-dim);   }
+  .pat.sk     { border-color: var(--amber-border);  color: var(--amber);  background: var(--amber-dim);  }
+  .pat.conf   { border-color: var(--border2);       color: var(--muted);  background: var(--surface2);   }
+
+  /* ── ES READINESS ── */
+  .es-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+  }
+
+  .es-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px; overflow: hidden;
+  }
+
+  .es-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .es-icon { font-size: 22px; }
+
+  .es-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; flex: 1;
+  }
+
+  .es-pri {
+    display: flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 500; letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .es-pri.p1 { background: var(--red-dim);   border: 1px solid var(--red-border);   color: var(--red);   }
+  .es-pri.p2 { background: var(--amber-dim); border: 1px solid var(--amber-border); color: var(--amber); }
+  .es-pri.p3 { background: var(--green-dim); border: 1px solid var(--green-border); color: var(--green); }
+
+  .es-body { padding: 15px 18px; }
+
+  .es-reason {
+    font-size: 13px; color: var(--muted);
+    line-height: 1.7; margin-bottom: 14px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 300;
+  }
+
+  .es-seeds { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+
+  .seed {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 10px;
+    background: var(--surface2);
+    border-left: 2px solid var(--amber);
+    border-radius: 0 3px 3px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #f0c060;
+  }
+
+  .hs-list { display: flex; flex-direction: column; gap: 4px; }
+
+  .hs {
+    display: flex; align-items: flex-start; gap: 7px;
+    padding: 5px 10px;
+    background: var(--red-dim);
+    border-left: 2px solid var(--red);
+    border-radius: 0 3px 3px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #fca5a5;
+    line-height: 1.5;
+  }
+
+  .pi-note {
+    margin-top: 10px;
+    display: flex; align-items: flex-start; gap: 7px;
+    padding: 7px 11px;
+    background: var(--pi-dim);
+    border: 1px solid var(--pi-border);
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--pi);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 768px) {
+    .header, .pad { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="brand">
+    <div class="brand-icon">🌬️</div>
+    <div>
+      <div class="brand-name">Wind Turbine Digital Twin</div>
+      <div class="brand-sub">Training Setup · Raspberry Pi · WiFi · Cloud</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="scope-pill">Raspberry Pi Stack</div>
+    <div class="legend">
+      <div class="l-item"><div class="l-pip" style="background:var(--green)"></div> Core</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--blue)"></div> Supporting</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--amber)"></div> Generic</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--purple)"></div> External</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--pi)"></div> Hardware</div>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('domains',this)">Domain Map</button>
+  <button class="tab" onclick="showTab('context',this)">Context Map</button>
+  <button class="tab" onclick="showTab('relations',this)">Relationships</button>
+  <button class="tab" onclick="showTab('readiness',this)">ES Readiness</button>
+</div>
+
+<!-- ═══════════════════ DOMAIN MAP ═══════════════════ -->
+<div class="section active pad" id="domains">
+
+  <div class="sh">
+    <div class="sh-eye">Simplified Training Setup</div>
+    <div class="sh-title">Domain Landscape</div>
+    <div class="sh-sub">6 domains selected for the digital twin training scenario. Scoped to turbine status monitoring and maintenance. Technology constrained to Raspberry Pi sensors over WiFi.</div>
+  </div>
+
+  <!-- TECH STACK -->
+  <div class="tech-stack">
+    <div class="tech-chip hi"><span class="tc-icon">🍓</span> Raspberry Pi (sensor node)</div>
+    <div class="tech-chip hi"><span class="tc-icon">📡</span> WiFi → Router → Internet</div>
+    <div class="tech-chip green"><span class="tc-icon">📨</span> MQTT over TLS (telemetry)</div>
+    <div class="tech-chip green"><span class="tc-icon">☁️</span> Cloud backend (your choice)</div>
+    <div class="tech-chip"><span class="tc-icon">🌦️</span> Weather API (external)</div>
+    <div class="tech-chip"><span class="tc-icon">🔐</span> IAM (Keycloak / Auth0)</div>
+  </div>
+
+  <div class="callout pi">
+    <strong>Hardware note:</strong> Each Raspberry Pi simulates one turbine's sensor package — RPM sensor (hall effect), vibration (MPU-6050 IMU), temperature (DS18B20), wind-vane direction, and a GPIO fault-relay input. Data is published via <strong>MQTT over TLS</strong> to a cloud broker (e.g. HiveMQ, Mosquitto, AWS IoT Core). The Pi is both the edge device <em>and</em> the Anti-Corruption Layer — it translates raw GPIO/I²C readings into domain-meaningful MQTT messages before they reach your bounded contexts.
+  </div>
+
+  <!-- CORE -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill core">Core Domain</span>
+      <span class="type-count">3 domains</span>
+      <span class="type-desc">Your competitive logic. Build &amp; own these.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard core" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🌀</div>
+            <div class="dcard-name">Turbine Status &amp; Telemetry</div>
+            <div class="dcard-tagline">Real-time operational state and sensor stream from each Pi node.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="pi-row">
+            🍓 <span><strong>Pi sensors:</strong> RPM (hall effect) · Vibration (MPU-6050) · Temp (DS18B20) · Wind direction · GPIO fault relay → published via MQTT every 5 s</span>
+          </div>
+          <div class="detail-label">Domain Events</div>
+          <div class="tag-row">
+            <span class="dtag event">Turbine Started</span>
+            <span class="dtag event">Turbine Stopped</span>
+            <span class="dtag event">Turbine Tripped</span>
+            <span class="dtag event">Sensor Reading Received</span>
+            <span class="dtag event">Threshold Breached</span>
+            <span class="dtag event">Curtailment Activated</span>
+            <span class="dtag event">Turbine Went Offline</span>
+          </div>
+          <div class="detail-label">Aggregates</div>
+          <div class="tag-row">
+            <span class="dtag agg">Turbine</span>
+            <span class="dtag agg">OperationalState</span>
+            <span class="dtag agg">TelemetryReading</span>
+            <span class="dtag agg">WindFarm</span>
+          </div>
+          <div class="detail-label">Actors</div>
+          <div class="tag-row">
+            <span class="dtag actor">Pi Node (MQTT publisher)</span>
+            <span class="dtag actor">Control Room Operator</span>
+            <span class="dtag actor">System (Auto)</span>
+          </div>
+          <div class="detail-label">Operational States</div>
+          <div class="tag-row">
+            <span class="dtag sensor">Running</span>
+            <span class="dtag sensor">Curtailed</span>
+            <span class="dtag sensor">Fault</span>
+            <span class="dtag sensor">Under Maintenance</span>
+            <span class="dtag sensor">Offline</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard core" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">⚡</div>
+            <div class="dcard-name">Fault Detection &amp; Diagnostics</div>
+            <div class="dcard-tagline">Classifies faults from telemetry patterns and GPIO fault signals.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="pi-row">
+            🍓 <span><strong>Pi inputs:</strong> GPIO fault relay (binary) · MPU-6050 vibration FFT · DS18B20 bearing temps → MQTT fault topic. Pi pre-processes vibration into frequency bands before publishing.</span>
+          </div>
+          <div class="detail-label">Domain Events</div>
+          <div class="tag-row">
+            <span class="dtag event">Fault Detected</span>
+            <span class="dtag event">Fault Classified</span>
+            <span class="dtag event">Vibration Anomaly Detected</span>
+            <span class="dtag event">Bearing Temp Anomaly</span>
+            <span class="dtag event">Root Cause Identified</span>
+            <span class="dtag event">Fault Cleared</span>
+          </div>
+          <div class="detail-label">Aggregates</div>
+          <div class="tag-row">
+            <span class="dtag agg">Fault</span>
+            <span class="dtag agg">DiagnosticReport</span>
+            <span class="dtag agg">FaultPattern</span>
+          </div>
+          <div class="detail-label">Actors</div>
+          <div class="tag-row">
+            <span class="dtag actor">Diagnostic Engine</span>
+            <span class="dtag actor">Control Room Operator</span>
+          </div>
+          <div class="detail-label">Fault Severity Levels</div>
+          <div class="tag-row">
+            <span class="dtag sensor">P1 — Stop Now</span>
+            <span class="dtag sensor">P2 — Inspect Soon</span>
+            <span class="dtag sensor">P3 — Monitor</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard core" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🔧</div>
+            <div class="dcard-name">Maintenance Planning &amp; Execution</div>
+            <div class="dcard-tagline">Work orders, technician dispatch, LOTO, and return-to-service for each turbine.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="pi-row">
+            🍓 <span><strong>Pi role during maintenance:</strong> Pi switches turbine GPIO relay to LOCKED state. Returns confirmation event when lock is verified. Maintenance Completed event re-enables the relay.</span>
+          </div>
+          <div class="detail-label">Domain Events</div>
+          <div class="tag-row">
+            <span class="dtag event">Work Order Created</span>
+            <span class="dtag event">Technician Dispatched</span>
+            <span class="dtag event">Turbine Locked Out</span>
+            <span class="dtag event">Maintenance Started</span>
+            <span class="dtag event">Component Replaced</span>
+            <span class="dtag event">Turbine Returned to Service</span>
+          </div>
+          <div class="detail-label">Aggregates</div>
+          <div class="tag-row">
+            <span class="dtag agg">WorkOrder</span>
+            <span class="dtag agg">MaintenanceJob</span>
+            <span class="dtag agg">Technician</span>
+            <span class="dtag agg">ServiceInterval</span>
+          </div>
+          <div class="detail-label">Actors</div>
+          <div class="tag-row">
+            <span class="dtag actor">Maintenance Planner</span>
+            <span class="dtag actor">Field Technician</span>
+            <span class="dtag actor">Safety Officer</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SUPPORTING -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill support">Supporting Domain</span>
+      <span class="type-count">1 domain</span>
+      <span class="type-desc">Enables the core. Custom-built but not your differentiator.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard support" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🌤️</div>
+            <div class="dcard-name">Environmental &amp; Weather Context</div>
+            <div class="dcard-tagline">Wind speed, direction, icing, and storm alerts that set the operating envelope.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="pi-row">
+            🍓 <span><strong>Pi sensors:</strong> Anemometer (wind speed) · Wind vane (direction) · DHT22 (temp + humidity for icing detection) → MQTT weather topic every 10 s. Acts as on-site met-mast.</span>
+          </div>
+          <div class="detail-label">Domain Events</div>
+          <div class="tag-row">
+            <span class="dtag event">Wind Speed Limit Exceeded</span>
+            <span class="dtag event">Storm Warning Received</span>
+            <span class="dtag event">Icing Condition Detected</span>
+            <span class="dtag event">Safe Operating Window Opened</span>
+            <span class="dtag event">Cut-Out Wind Speed Reached</span>
+          </div>
+          <div class="detail-label">Aggregates</div>
+          <div class="tag-row">
+            <span class="dtag agg">WeatherObservation</span>
+            <span class="dtag agg">OperatingEnvelope</span>
+          </div>
+          <div class="detail-label">Actors</div>
+          <div class="tag-row">
+            <span class="dtag actor">Pi Weather Node (MQTT)</span>
+            <span class="dtag actor">Weather API (External)</span>
+            <span class="dtag actor">System (Auto)</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- GENERIC -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill generic">Generic Domain</span>
+      <span class="type-count">1 domain</span>
+      <span class="type-desc">Use off-the-shelf. Don't build.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard generic" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🔐</div>
+            <div class="dcard-name">Identity &amp; Access Management</div>
+            <div class="dcard-tagline">Authentication and role-based access for all platform users.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-label">Roles in this training setup</div>
+          <div class="tag-row">
+            <span class="dtag actor">Control Room Operator</span>
+            <span class="dtag actor">Maintenance Planner</span>
+            <span class="dtag actor">Field Technician</span>
+            <span class="dtag actor">Safety Officer</span>
+            <span class="dtag actor">Admin</span>
+          </div>
+          <div class="detail-label">Recommended for training</div>
+          <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-top:4px">Keycloak (self-hosted, free) — runs on a small VM or Docker container alongside your MQTT broker. Use JWT tokens issued by Keycloak to secure all API endpoints and MQTT topics.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EXTERNAL -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill ext">External Domain</span>
+      <span class="type-count">1 domain</span>
+      <span class="type-desc">Outside your boundary. Integrate via ACL. Protect your model.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard ext" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🌦️</div>
+            <div class="dcard-name">Weather &amp; Forecast Service</div>
+            <div class="dcard-tagline">External meteorological API for storm warnings and wind forecasts.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-label">Integration Pattern</div>
+          <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-top:4px">
+            <strong style="color:var(--purple)">Anti-Corruption Layer.</strong> A small adapter service polls the weather API every 10 minutes and translates forecast payloads into your domain events (StormWarningReceived, IcingConditionForecast). If you switch weather providers, only this adapter changes.
+          </div>
+          <div class="detail-label">Recommended free APIs for training</div>
+          <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-top:4px">
+            <strong style="color:var(--text)">Open-Meteo</strong> (free, no key) · <strong style="color:var(--text)">OpenWeatherMap</strong> (free tier) · <strong style="color:var(--text)">MET Norway API</strong> (free, excellent for wind data)
+          </div>
+          <div class="detail-label">Integration Events</div>
+          <div class="tag-row">
+            <span class="dtag event">Storm Warning Received</span>
+            <span class="dtag event">Wind Forecast Updated</span>
+            <span class="dtag event">Icing Condition Forecast</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- /domain map section -->
+
+<!-- ═══════════════════ CONTEXT MAP ═══════════════════ -->
+<div class="section pad" id="context">
+
+  <div class="sh">
+    <div class="sh-eye">Bounded Context Map</div>
+    <div class="sh-title">Context Map</div>
+    <div class="sh-sub">How all 6 bounded contexts relate. The Raspberry Pi sits at the very edge as hardware publisher — everything flows from its MQTT messages inward. Hover any node.</div>
+  </div>
+
+  <div class="ctx-canvas" style="height:600px;">
+    <svg class="ctx-svg" viewBox="0 0 1000 600" preserveAspectRatio="none">
+      <!-- Pi to Telemetry (hardware feed) -->
+      <line x1="120" y1="300" x2="290" y2="300" stroke="#c84b9e" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <!-- Weather Pi to Env -->
+      <line x1="120" y1="480" x2="290" y2="430" stroke="#c84b9e" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <!-- Weather API to Env -->
+      <line x1="120" y1="150" x2="290" y2="220" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4,4"/>
+      <!-- Telemetry to Fault -->
+      <line x1="430" y1="280" x2="560" y2="180" stroke="#22d45a" stroke-width="1.2"/>
+      <!-- Telemetry to Maintenance -->
+      <line x1="430" y1="320" x2="560" y2="430" stroke="#22d45a" stroke-width="1.2"/>
+      <!-- Env to Telemetry -->
+      <line x1="400" y1="350" x2="400" y2="350" stroke="#38b6ff" stroke-width="1.0" stroke-dasharray="3,3"/>
+      <line x1="370" y1="300" x2="290" y2="310" stroke="#38b6ff" stroke-width="1.0" stroke-dasharray="3,3"/>
+      <!-- Fault to Maintenance -->
+      <line x1="660" y1="210" x2="660" y2="390" stroke="#22d45a" stroke-width="1.2"/>
+      <!-- Maintenance to Telemetry (lock/unlock) -->
+      <line x1="580" y1="430" x2="430" y2="350" stroke="#38b6ff" stroke-width="1.0" stroke-dasharray="4,3"/>
+      <!-- IAM to all (dashed, wide) -->
+      <line x1="880" y1="300" x2="760" y2="180" stroke="#f59e0b" stroke-width="0.8" stroke-dasharray="3,5" opacity="0.5"/>
+      <line x1="880" y1="300" x2="760" y2="430" stroke="#f59e0b" stroke-width="0.8" stroke-dasharray="3,5" opacity="0.5"/>
+      <line x1="880" y1="300" x2="430" y2="300" stroke="#f59e0b" stroke-width="0.8" stroke-dasharray="3,5" opacity="0.5"/>
+    </svg>
+
+    <!-- Pi nodes (hardware layer, left) -->
+    <div class="ctx-node hw" style="left:2%;top:44%;transform:translateY(-50%)">
+      <div class="cn-icon">🍓</div>
+      <div class="cn-name">Raspberry Pi<br>Turbine Node</div>
+      <div class="cn-rel">MQTT publisher</div>
+    </div>
+
+    <div class="ctx-node hw" style="left:2%;top:74%;transform:translateY(-50%)">
+      <div class="cn-icon">🍓</div>
+      <div class="cn-name">Pi Weather<br>Node</div>
+      <div class="cn-rel">MQTT publisher</div>
+    </div>
+
+    <!-- External (top left) -->
+    <div class="ctx-node ext" style="left:2%;top:14%;transform:translateY(-50%)">
+      <div class="cn-icon">🌦️</div>
+      <div class="cn-name">Weather &amp;<br>Forecast API</div>
+      <div class="cn-rel">ACL adapter</div>
+    </div>
+
+    <!-- HUB (centre) -->
+    <div class="ctx-hub" style="left:36%;top:50%;transform:translate(-50%,-50%)">
+      <div class="ctx-hub-icon">🌀</div>
+      Turbine Status<br>&amp; Telemetry
+    </div>
+
+    <!-- Supporting (below hub) -->
+    <div class="ctx-node support" style="left:24%;top:62%">
+      <div class="cn-icon">🌤️</div>
+      <div class="cn-name">Environmental<br>&amp; Weather</div>
+      <div class="cn-rel">upstream →</div>
+    </div>
+
+    <!-- Core downstream (right) -->
+    <div class="ctx-node core" style="right:28%;top:8%">
+      <div class="cn-icon">⚡</div>
+      <div class="cn-name">Fault Detection<br>&amp; Diagnostics</div>
+      <div class="cn-rel">downstream ←</div>
+    </div>
+
+    <div class="ctx-node core" style="right:28%;bottom:6%">
+      <div class="cn-icon">🔧</div>
+      <div class="cn-name">Maintenance<br>Planning</div>
+      <div class="cn-rel">downstream ←</div>
+    </div>
+
+    <!-- Generic (far right) -->
+    <div class="ctx-node generic" style="right:2%;top:50%;transform:translateY(-50%)">
+      <div class="cn-icon">🔐</div>
+      <div class="cn-name">Identity &amp;<br>Access</div>
+      <div class="cn-rel">conformist</div>
+    </div>
+
+    <!-- Map legend -->
+    <div class="map-legend">
+      <div class="ml-item"><div class="ml-line" style="background:var(--pi);"></div> Hardware → Domain (MQTT)</div>
+      <div class="ml-item"><div class="ml-line" style="background:var(--green);"></div> Published Language (event bus)</div>
+      <div class="ml-item"><div class="ml-line" style="background:var(--blue); opacity:0.6"></div> Customer / Supplier</div>
+      <div class="ml-item"><div class="ml-line" style="background:var(--purple);"></div> External ACL</div>
+      <div class="ml-item"><div class="ml-line" style="background:var(--amber); opacity:0.6"></div> IAM (conformist, all domains)</div>
+    </div>
+
+  </div><!-- /ctx-canvas -->
+
+</div><!-- /context section -->
+
+<!-- ═══════════════════ RELATIONSHIPS ═══════════════════ -->
+<div class="section pad" id="relations">
+
+  <div class="sh">
+    <div class="sh-eye">DDD Integration Patterns</div>
+    <div class="sh-title">Context Relationships</div>
+    <div class="sh-sub">Every integration between bounded contexts has a named DDD pattern. These govern who owns the contract, how changes propagate, and where to put your Anti-Corruption Layers.</div>
+  </div>
+
+  <div class="callout amber">
+    <strong>Training note:</strong> For a Raspberry Pi setup the most important boundary is <strong>Pi → MQTT broker</strong>. The Pi Python script is your ACL — it translates raw GPIO/sensor readings into domain events before anything enters your bounded contexts. Keep this translation logic in one place.
+  </div>
+
+  <table class="rel-table">
+    <thead>
+      <tr>
+        <th>Upstream</th>
+        <th style="width:30px"></th>
+        <th>Downstream</th>
+        <th>Pattern</th>
+        <th>In practice — for this training setup</th>
+      </tr>
+    </thead>
+    <tbody>
+
+      <tr>
+        <td><strong>🍓 Raspberry Pi Node</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Turbine Status &amp; Telemetry</td>
+        <td><span class="pat acl">Anti-Corruption Layer</span></td>
+        <td>The Pi Python script is the ACL. It reads GPIO/I²C/SPI sensors and publishes <em>domain-meaningful</em> MQTT messages — not raw sensor values. e.g. <code style="color:var(--pi)">turbine/T01/event: {"type":"ThresholdBreached","sensor":"vibration","value":4.2}</code> — never raw ADC counts.</td>
+      </tr>
+
+      <tr>
+        <td><strong>🌦️ Weather &amp; Forecast API</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Environmental &amp; Weather Context</td>
+        <td><span class="pat acl">Anti-Corruption Layer</span></td>
+        <td>A small Python adapter polls the external API and translates into your domain events. Swap Open-Meteo for OpenWeatherMap by changing only this adapter — nothing downstream notices.</td>
+      </tr>
+
+      <tr>
+        <td><strong>Turbine Status &amp; Telemetry</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Fault Detection &amp; Diagnostics</td>
+        <td><span class="pat pub">Published Language</span></td>
+        <td>Telemetry publishes events on the MQTT broker (or internal event bus). Fault Detection subscribes to <code style="color:var(--green)">turbine/+/telemetry</code> and <code style="color:var(--green)">turbine/+/fault</code> topics. No direct coupling between the two services.</td>
+      </tr>
+
+      <tr>
+        <td><strong>Turbine Status &amp; Telemetry</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Environmental &amp; Weather Context</td>
+        <td><span class="pat pub">Published Language</span></td>
+        <td>Weather events (StormWarningReceived, CutOutWindSpeedReached) are published on the broker. Telemetry subscribes to contextualise readings and trigger safe-stop policies automatically.</td>
+      </tr>
+
+      <tr>
+        <td><strong>Fault Detection &amp; Diagnostics</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Maintenance Planning &amp; Execution</td>
+        <td><span class="pat cs">Customer / Supplier</span></td>
+        <td>A classified fault (FaultClassified event) triggers work order creation in Maintenance. Maintenance is the customer — it defines what data it needs from Diagnostics (fault code, severity, affected component, recommended action).</td>
+      </tr>
+
+      <tr>
+        <td><strong>Maintenance Planning</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Turbine Status &amp; Telemetry</td>
+        <td><span class="pat cs">Customer / Supplier</span></td>
+        <td>When maintenance starts, Telemetry must switch turbine state to <em>Under Maintenance</em> and suppress fault alerts. Maintenance is the customer requesting this state change via a command. Telemetry executes and confirms with a <em>Turbine Locked Out</em> event — which the Pi also physically enforces via GPIO relay.</td>
+      </tr>
+
+      <tr>
+        <td><strong>Environmental &amp; Weather</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>Maintenance Planning</td>
+        <td><span class="pat cs">Customer / Supplier</span></td>
+        <td>Maintenance planning needs weather window data to schedule safe outdoor work. Policy: maintenance jobs cannot be dispatched when wind speed exceeds safe working limits. Weather provides the OperatingEnvelope read model; Maintenance consumes it.</td>
+      </tr>
+
+      <tr>
+        <td><strong>Identity &amp; Access Mgmt</strong></td>
+        <td style="color:var(--muted);text-align:center">→</td>
+        <td>All domains</td>
+        <td><span class="pat conf">Conformist</span></td>
+        <td>All services validate JWT tokens from Keycloak. Role claims in the token gate access — e.g. only <em>Safety Officer</em> role can issue <em>Return to Service</em> command. You adapt to Keycloak's token model.</td>
+      </tr>
+
+    </tbody>
+  </table>
+
+</div><!-- /relationships -->
+
+<!-- ═══════════════════ ES READINESS ═══════════════════ -->
+<div class="section pad" id="readiness">
+
+  <div class="sh">
+    <div class="sh-eye">Event Storming Workshop Plan</div>
+    <div class="sh-title">ES Readiness</div>
+    <div class="sh-sub">Which domains to storm first for this training scenario, and what seed events and hotspots to expect. Each card is one workshop session.</div>
+  </div>
+
+  <div class="callout">
+    <strong>Recommended order:</strong> Run one Big Picture session first across all 6 domains using sticky notes (physical or Miro). Then run focused Process Modelling sessions in P1 → P2 → P3 order. Each P1 session takes 2–3 hours with a mixed group.
+  </div>
+
+  <div class="es-grid">
+
+    <div class="es-card">
+      <div class="es-head">
+        <div class="es-icon">🌀</div>
+        <div class="es-name">Turbine Status &amp; Telemetry</div>
+        <div class="es-pri p1">🔴 Session 1</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">The upstream foundation. Every other domain depends on this model being correct. The turbine state machine (Running / Curtailed / Fault / Under Maintenance / Offline) will generate the most debate — surface it early.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed events</div>
+        <div class="es-seeds">
+          <div class="seed">Turbine Started</div>
+          <div class="seed">Turbine Stopped (Planned)</div>
+          <div class="seed">Turbine Tripped (Fault)</div>
+          <div class="seed">Sensor Reading Received</div>
+          <div class="seed">Performance Threshold Breached</div>
+          <div class="seed">Turbine Went Offline</div>
+        </div>
+        <div class="detail-label" style="margin:10px 0 6px">Expected hotspots</div>
+        <div class="hs-list">
+          <div class="hs">⚡ Is "Turbine Stopped" one event or three? (planned stop vs. fault trip vs. emergency stop)</div>
+          <div class="hs">⚡ Who has authority to restart a turbine after a fault trip?</div>
+          <div class="hs">⚡ What happens to readings when the Pi loses WiFi — buffer locally or drop?</div>
+        </div>
+        <div class="pi-note">🍓 Pi training note: use the MPU-6050 vibration sensor to simulate threshold breaches by tapping the Pi. GPIO pin 17 toggles fault relay. Great for live demo during the session.</div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-head">
+        <div class="es-icon">⚡</div>
+        <div class="es-name">Fault Detection &amp; Diagnostics</div>
+        <div class="es-pri p1">🔴 Session 2</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Fault classification logic is where domain experts hold most of their implicit knowledge. This session forces them to externalise it. Expect the most heated discussion of the entire workshop.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed events</div>
+        <div class="es-seeds">
+          <div class="seed">Fault Code Received</div>
+          <div class="seed">Fault Classified (severity + component)</div>
+          <div class="seed">Vibration Anomaly Detected</div>
+          <div class="seed">Bearing Temp Anomaly Detected</div>
+          <div class="seed">Root Cause Identified</div>
+          <div class="seed">Fault Cleared</div>
+        </div>
+        <div class="detail-label" style="margin:10px 0 6px">Expected hotspots</div>
+        <div class="hs-list">
+          <div class="hs">⚡ How do we tell a sensor fault (bad reading) from a real mechanical fault?</div>
+          <div class="hs">⚡ At what vibration threshold does an anomaly become a P1 fault?</div>
+          <div class="hs">⚡ Does root cause need a human to confirm, or can it be automated?</div>
+        </div>
+        <div class="pi-note">🍓 Pi training note: MPU-6050 FFT in Python gives frequency bands. High frequency (500–1000 Hz) = bearing fault pattern. Low frequency (5–50 Hz) = imbalance. Use as live training data.</div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-head">
+        <div class="es-icon">🔧</div>
+        <div class="es-name">Maintenance Planning &amp; Execution</div>
+        <div class="es-pri p1">🔴 Session 3</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Safety-critical. The LOTO (Lockout-Tagout) interaction between maintenance state and turbine operational state must be fully modelled. The GPIO relay on the Pi makes this tangible during training — trainees can see the lock/unlock physically.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed events</div>
+        <div class="es-seeds">
+          <div class="seed">Work Order Created</div>
+          <div class="seed">Safety Permit Issued</div>
+          <div class="seed">Turbine Locked Out (LOTO)</div>
+          <div class="seed">Maintenance Started</div>
+          <div class="seed">Component Replaced</div>
+          <div class="seed">Turbine Returned to Service</div>
+        </div>
+        <div class="detail-label" style="margin:10px 0 6px">Expected hotspots</div>
+        <div class="hs-list">
+          <div class="hs">⚡ Who authorises return-to-service — Maintenance Planner or Safety Officer?</div>
+          <div class="hs">⚡ What if a fault arrives while a scheduled PM is in progress on the same turbine?</div>
+          <div class="hs">⚡ Weather window constraint — who blocks dispatch when wind exceeds safe working speed?</div>
+        </div>
+        <div class="pi-note">🍓 Pi training note: GPIO relay on Pin 17 = physical LOTO simulation. When locked: Pi stops publishing telemetry and sends TurbineLockedOut event. When released: resumes. Trainees can see and feel the state change.</div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-head">
+        <div class="es-icon">🌤️</div>
+        <div class="es-name">Environmental &amp; Weather Context</div>
+        <div class="es-pri p2">🟡 Session 4</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Mostly driven by the external API and Pi weather sensors. The key design question is the OperatingEnvelope aggregate — the domain concept that encodes safe working conditions for turbine operations and maintenance dispatch.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed events</div>
+        <div class="es-seeds">
+          <div class="seed">Wind Speed Reading Received</div>
+          <div class="seed">Storm Warning Received (from API)</div>
+          <div class="seed">Cut-Out Wind Speed Reached</div>
+          <div class="seed">Icing Condition Detected</div>
+          <div class="seed">Safe Operating Window Opened</div>
+        </div>
+        <div class="detail-label" style="margin:10px 0 6px">Expected hotspots</div>
+        <div class="hs-list">
+          <div class="hs">⚡ Do we trust the Pi on-site anemometer or the external API forecast — which wins?</div>
+          <div class="hs">⚡ What is the OperatingEnvelope exactly — fixed limits or turbine-model-specific?</div>
+        </div>
+        <div class="pi-note">🍓 Pi training note: DHT22 sensor gives temp + humidity. Icing condition = temp &lt; 2°C AND humidity &gt; 85%. Anemometer (hall effect on GPIO) gives RPM → convert to m/s with blade diameter constant.</div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-head">
+        <div class="es-icon">🔐</div>
+        <div class="es-name">Identity &amp; Access Management</div>
+        <div class="es-pri p3">🟢 Session 5</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Generic domain — no deep domain logic to discover. This session is mostly configuration: define the 5 roles, map them to commands (who can do what), and set up Keycloak. Short session — 1 hour max.</div>
+        <div class="detail-label" style="margin-bottom:8px">Key decisions to make</div>
+        <div class="es-seeds">
+          <div class="seed">Who can issue Return to Service?</div>
+          <div class="seed">Who can create a P1 Work Order?</div>
+          <div class="seed">Who can acknowledge a Critical alert?</div>
+          <div class="seed">Who can override curtailment?</div>
+        </div>
+        <div class="pi-note">🍓 Pi training note: Pi MQTT client authenticates to broker using Keycloak-issued JWT. Set up Mosquitto + mosquitto-jwt-auth plugin. Role claims in token control which MQTT topics the Pi can publish to.</div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /readiness -->
+
+<div style="height:48px"></div>
+
+<script>
+  function showTab(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    window.scrollTo({ top: document.querySelector('.tabs').offsetTop - 10, behavior: 'smooth' });
+  }
+
+  function toggleCard(card) { card.classList.toggle('open'); }
+</script>
+</body>
+</html>

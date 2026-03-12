@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WindCore IIoT — System Overview</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; }
+body {
+  background: #060a0f;
+  font-family: 'Rajdhani', sans-serif;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-start;
+  min-height: 100vh;
+  padding: 28px 24px 40px;
+}
+
+/* ── TITLE ── */
+.title-block {
+  text-align: center;
+  margin-bottom: 28px;
+  animation: fadeUp 0.6s ease both;
+}
+.title-eye {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.28em;
+  text-transform: uppercase; color: #2a5a3a;
+  margin-bottom: 6px;
+}
+.title-main {
+  font-size: 32px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: #d8eee0; line-height: 1;
+}
+.title-main span { color: #22d45a; }
+.title-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: #2e5040;
+  letter-spacing: 0.14em; margin-top: 5px;
+}
+
+/* ── SVG CANVAS ── */
+.svg-wrap {
+  width: 100%; max-width: 1080px;
+  animation: fadeUp 0.7s 0.1s ease both;
+}
+svg { width: 100%; height: auto; overflow: visible; }
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* packet flows along paths */
+.pkt { animation: pkt 3.2s ease-in-out infinite; }
+.pkt.d1 { animation-delay: 0s; }
+.pkt.d2 { animation-delay: 0.7s; }
+.pkt.d3 { animation-delay: 1.4s; }
+.pkt.d4 { animation-delay: 2.1s; }
+.pkt.d5 { animation-delay: 0.35s; }
+.pkt.d6 { animation-delay: 1.05s; }
+
+@keyframes pkt {
+  0%   { offset-distance: 0%;   opacity: 0; }
+  6%   { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+/* blinking status dots */
+.blink      { animation: blink 2.0s infinite; }
+.blink.b1   { animation-delay: 0.0s; }
+.blink.b2   { animation-delay: 0.5s; }
+.blink.b3   { animation-delay: 1.0s; }
+.blink.b4   { animation-delay: 1.5s; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+/* pulse ring */
+.pulse { animation: pulse 2.4s ease-out infinite; }
+.pulse.p1 { animation-delay: 0s; }
+.pulse.p2 { animation-delay: 0.8s; }
+.pulse.p3 { animation-delay: 1.6s; }
+@keyframes pulse { 0%{r:6;opacity:.5} 100%{r:18;opacity:0} }
+
+/* scrolling topic strip */
+.scroll-grp { animation: scroll-x 16s linear infinite; }
+@keyframes scroll-x {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* dash anim on lines */
+.dash-flow { animation: dash-move 2s linear infinite; }
+@keyframes dash-move { to { stroke-dashoffset: -20; } }
+
+/* spin on turbine blades */
+.spin { animation: spin 4s linear infinite; transform-origin: center; transform-box: fill-box; }
+.spin.slow { animation-duration: 7s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* glow pulse on broker */
+.glow-pulse { animation: gpulse 3s ease-in-out infinite; }
+@keyframes gpulse { 0%,100%{opacity:.18} 50%{opacity:.38} }
+
+</style>
+</head>
+<body>
+
+<div class="title-block">
+  <div class="title-eye">Wind Turbine Digital Twin · MVP v1.0</div>
+  <div class="title-main">WindCore <span>IIoT</span> — System Overview</div>
+  <div class="title-sub">Raspberry Pi Edge · MQTT / TLS · Python FastAPI · 3 Microservices · Docker Compose</div>
+</div>
+
+<div class="svg-wrap">
+<svg viewBox="0 0 1080 680" xmlns="http://www.w3.org/2000/svg" font-family="Rajdhani, sans-serif">
+<defs>
+
+  <!-- gradients -->
+  <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#0a1520"/>
+    <stop offset="100%" stop-color="#060c14"/>
+  </linearGradient>
+  <linearGradient id="piGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#1a0d1a"/>
+    <stop offset="100%" stop-color="#120810"/>
+  </linearGradient>
+  <linearGradient id="brokerGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#041814"/>
+    <stop offset="100%" stop-color="#020e0c"/>
+  </linearGradient>
+  <linearGradient id="svc1Grad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#050d20"/>
+    <stop offset="100%" stop-color="#030918"/>
+  </linearGradient>
+  <linearGradient id="svc2Grad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#031510"/>
+    <stop offset="100%" stop-color="#020e0a"/>
+  </linearGradient>
+  <linearGradient id="svc3Grad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#1a0e03"/>
+    <stop offset="100%" stop-color="#110904"/>
+  </linearGradient>
+  <linearGradient id="infraGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#0a0e14"/>
+    <stop offset="100%" stop-color="#060a10"/>
+  </linearGradient>
+
+  <!-- glow filters -->
+  <filter id="glow-green" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="glow-teal" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="glow-soft" x="-30%" y="-30%" width="160%" height="160%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+    <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000" flood-opacity="0.5"/>
+  </filter>
+  <filter id="text-glow">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+
+  <!-- clip for scrolling topics -->
+  <clipPath id="topicClip"><rect x="305" y="274" width="294" height="14"/></clipPath>
+
+  <!-- arrow markers -->
+  <marker id="arr-green" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+    <polygon points="0 0,7 3.5,0 7" fill="#22d45a" opacity="0.7"/>
+  </marker>
+  <marker id="arr-teal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+    <polygon points="0 0,7 3.5,0 7" fill="#14b8a6" opacity="0.7"/>
+  </marker>
+  <marker id="arr-amber" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+    <polygon points="0 0,7 3.5,0 7" fill="#f59e0b" opacity="0.7"/>
+  </marker>
+  <marker id="arr-blue" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+    <polygon points="0 0,7 3.5,0 7" fill="#3b82f6" opacity="0.7"/>
+  </marker>
+  <marker id="arr-pi" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+    <polygon points="0 0,7 3.5,0 7" fill="#e879a0" opacity="0.7"/>
+  </marker>
+  <marker id="arr-muted" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+    <polygon points="0 0,7 3.5,0 7" fill="#4a7090" opacity="0.7"/>
+  </marker>
+
+  <!-- packet motion paths (defined as motionPath) -->
+  <path id="path-pi1-broker" d="M 165 158 L 165 230 L 452 230 L 452 258"/>
+  <path id="path-pi2-broker" d="M 340 158 L 340 230 L 452 230 L 452 258"/>
+  <path id="path-broker-svc1" d="M 365 322 L 280 322 L 280 376"/>
+  <path id="path-broker-svc2" d="M 452 322 L 452 376"/>
+  <path id="path-broker-svc3" d="M 539 322 L 620 322 L 620 376"/>
+  <path id="path-svc2-svc3"   d="M 560 420 L 590 420"/>
+  <path id="path-weather"     d="M 950 290 L 840 290 L 720 320 L 680 376"/>
+
+</defs>
+
+<!-- ═══ BACKGROUND ═══ -->
+<rect width="1080" height="680" rx="12" fill="url(#bgGrad)"/>
+
+<!-- subtle grid -->
+<g opacity="0.04" stroke="#4a9070" stroke-width="0.5">
+  <line x1="0" y1="90" x2="1080" y2="90"/>
+  <line x1="0" y1="180" x2="1080" y2="180"/>
+  <line x1="0" y1="340" x2="1080" y2="340"/>
+  <line x1="0" y1="500" x2="1080" y2="500"/>
+  <line x1="0" y1="600" x2="1080" y2="600"/>
+  <line x1="180" y1="0" x2="180" y2="680"/>
+  <line x1="360" y1="0" x2="360" y2="680"/>
+  <line x1="540" y1="0" x2="540" y2="680"/>
+  <line x1="720" y1="0" x2="720" y2="680"/>
+  <line x1="900" y1="0" x2="900" y2="680"/>
+</g>
+
+<!-- ═══════════════════════════════════════════
+     LAYER BANDS (background fills)
+     ═══════════════════════════════════════════ -->
+
+<!-- Hardware band -->
+<rect x="8" y="14" width="870" height="180" rx="8" fill="#0e0818" stroke="#3a1840" stroke-width="1" opacity="0.8"/>
+<!-- Broker band -->
+<rect x="8" y="210" width="870" height="128" rx="8" fill="#020e0c" stroke="#0a3028" stroke-width="1" opacity="0.9"/>
+<!-- Services band -->
+<rect x="8" y="358" width="870" height="148" rx="8" fill="#060812" stroke="#1a1a30" stroke-width="1" opacity="0.8"/>
+<!-- Infra band -->
+<rect x="8" y="522" width="870" height="78" rx="8" fill="#080a0e" stroke="#141820" stroke-width="1" opacity="0.8"/>
+
+<!-- band labels -->
+<text x="24" y="38" font-family="'JetBrains Mono'" font-size="8" letter-spacing="0.22em" fill="#3a1840" text-transform="uppercase">HARDWARE EDGE</text>
+<text x="24" y="232" font-family="'JetBrains Mono'" font-size="8" letter-spacing="0.22em" fill="#0a3028">MESSAGE BROKER</text>
+<text x="24" y="380" font-family="'JetBrains Mono'" font-size="8" letter-spacing="0.22em" fill="#1a1a30">MICROSERVICES</text>
+<text x="24" y="544" font-family="'JetBrains Mono'" font-size="8" letter-spacing="0.22em" fill="#141820">INFRASTRUCTURE</text>
+
+
+<!-- ═══════════════════════════════════════════
+     TURBINE ICONS (top-left visual accent)
+     ═══════════════════════════════════════════ -->
+
+<!-- Turbine 1 (just decorative silhouette, far left) -->
+<g transform="translate(44, 80)" opacity="0.18" fill="#e879a0">
+  <!-- tower -->
+  <rect x="-2" y="0" width="4" height="60" rx="2"/>
+  <!-- nacelle -->
+  <rect x="-6" y="-8" width="12" height="8" rx="2"/>
+  <!-- blades (static decorative) -->
+  <line x1="0" y1="-8" x2="0" y2="-34" stroke="#e879a0" stroke-width="3" stroke-linecap="round"/>
+  <line x1="0" y1="-8" x2="22" y2="4" stroke="#e879a0" stroke-width="3" stroke-linecap="round"/>
+  <line x1="0" y1="-8" x2="-22" y2="4" stroke="#e879a0" stroke-width="3" stroke-linecap="round"/>
+</g>
+
+
+<!-- ═══════════════════════════════════════════
+     PI NODE 1
+     ═══════════════════════════════════════════ -->
+<g filter="url(#shadow)">
+  <rect x="80" y="46" width="170" height="138" rx="7" fill="url(#piGrad)" stroke="#7a2060" stroke-width="1.5"/>
+  <!-- top accent bar -->
+  <rect x="80" y="46" width="170" height="4" rx="7 7 0 0" fill="#c84b9e"/>
+  <rect x="80" y="50" width="170" height="4" fill="#c84b9e"/>
+</g>
+
+<!-- Pi logo mark -->
+<circle cx="105" cy="66" r="10" fill="#c84b9e" opacity="0.2"/>
+<text x="105" y="70" font-size="12" text-anchor="middle" fill="#e879a0" font-family="'JetBrains Mono'">🍓</text>
+
+<text x="122" y="63" font-size="12" font-weight="700" letter-spacing="0.08em" fill="#e879a0">Pi NODE — T-001</text>
+<text x="122" y="74" font-size="9" font-family="'JetBrains Mono'" fill="#6a3050" letter-spacing="0.06em">pi-T-001 · WiFi</text>
+
+<!-- sensors list -->
+<g font-family="'JetBrains Mono'" font-size="9" fill="#c060a0">
+  <!-- dots -->
+  <circle class="blink b1" cx="94" cy="88" r="3" fill="#22d45a" filter="url(#glow-soft)"/>
+  <text x="102" y="91" fill="#a05080">MPU-6050</text><text x="155" y="91" fill="#608070">vibration I²C</text>
+  <circle class="blink b2" cx="94" cy="102" r="3" fill="#22d45a" filter="url(#glow-soft)"/>
+  <text x="102" y="105" fill="#a05080">DS18B20</text><text x="155" y="105" fill="#608070">temp 1-Wire</text>
+  <circle class="blink b3" cx="94" cy="116" r="3" fill="#22d45a" filter="url(#glow-soft)"/>
+  <text x="102" y="119" fill="#a05080">Hall RPM</text><text x="155" y="119" fill="#608070">GPIO 27</text>
+  <circle class="blink b4" cx="94" cy="130" r="3" fill="#22d45a" filter="url(#glow-soft)"/>
+  <text x="102" y="133" fill="#a05080">Anemometer</text><text x="162" y="133" fill="#608070">GPIO 22</text>
+  <circle cx="94" cy="144" r="3" fill="#f87171"/>
+  <text x="102" y="147" fill="#a05080">Fault Relay</text><text x="158" y="147" fill="#f87171">GPIO 17</text>
+</g>
+
+<!-- ACL badge -->
+<rect x="88" y="158" width="154" height="18" rx="9" fill="#2a0820" stroke="#7a2060" stroke-width="1"/>
+<text x="165" y="170" font-family="'JetBrains Mono'" font-size="9" fill="#e879a0" text-anchor="middle" letter-spacing="0.08em">ACL → MQTT domain events</text>
+
+
+<!-- ═══════════════════════════════════════════
+     PI NODE 2
+     ═══════════════════════════════════════════ -->
+<g filter="url(#shadow)" opacity="0.75">
+  <rect x="264" y="46" width="170" height="138" rx="7" fill="url(#piGrad)" stroke="#5a1848" stroke-width="1.5"/>
+  <rect x="264" y="46" width="170" height="4" rx="7 7 0 0" fill="#9a3878"/>
+  <rect x="264" y="50" width="170" height="4" fill="#9a3878"/>
+</g>
+<text x="291" y="63" font-size="12" font-weight="700" letter-spacing="0.08em" fill="#c06898">Pi NODE — T-002</text>
+<text x="291" y="74" font-size="9" font-family="'JetBrains Mono'" fill="#5a2848" letter-spacing="0.06em">pi-T-002 · WiFi</text>
+<g font-family="'JetBrains Mono'" font-size="9" fill="#8050708">
+  <circle class="blink b2" cx="278" cy="88" r="3" fill="#22d45a" opacity="0.6"/>
+  <text x="286" y="91" fill="#804060">MPU-6050</text>
+  <circle class="blink b3" cx="278" cy="102" r="3" fill="#22d45a" opacity="0.6"/>
+  <text x="286" y="105" fill="#804060">DS18B20</text>
+  <circle class="blink b4" cx="278" cy="116" r="3" fill="#22d45a" opacity="0.6"/>
+  <text x="286" y="119" fill="#804060">Hall RPM</text>
+  <circle class="blink b1" cx="278" cy="130" r="3" fill="#22d45a" opacity="0.6"/>
+  <text x="286" y="133" fill="#804060">Anemometer</text>
+  <circle cx="278" cy="144" r="3" fill="#f87171" opacity="0.6"/>
+  <text x="286" y="147" fill="#804060">Fault Relay</text>
+</g>
+<rect x="272" y="158" width="154" height="18" rx="9" fill="#200618" stroke="#5a1848" stroke-width="1"/>
+<text x="349" y="170" font-family="'JetBrains Mono'" font-size="9" fill="#c06898" text-anchor="middle" letter-spacing="0.08em">ACL → MQTT domain events</text>
+
+
+<!-- Pi N (ellipsis) -->
+<rect x="448" y="76" width="72" height="76" rx="7" fill="#0c0810" stroke="#3a1030" stroke-width="1" opacity="0.6"/>
+<text x="484" y="116" font-size="22" text-anchor="middle" fill="#3a1030">🍓</text>
+<text x="484" y="136" font-family="'JetBrains Mono'" font-size="9" text-anchor="middle" fill="#3a1030">· · ·</text>
+
+
+<!-- WiFi/network label between Pi and broker -->
+<g opacity="0.7">
+  <line x1="165" y1="184" x2="165" y2="214" stroke="#7a2060" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="340" y1="184" x2="340" y2="214" stroke="#7a2060" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="484" y1="152" x2="484" y2="214" stroke="#3a1030" stroke-width="1" stroke-dasharray="3 3" opacity="0.4"/>
+  <!-- WiFi symbol area -->
+  <text x="240" y="204" font-family="'JetBrains Mono'" font-size="9" fill="#4a2040" text-anchor="middle" letter-spacing="0.1em">WiFi → Router → Internet → Port 8883 / TLS</text>
+</g>
+
+
+<!-- ═══════════════════════════════════════════
+     MQTT BROKER
+     ═══════════════════════════════════════════ -->
+<g filter="url(#shadow)">
+  <rect x="80" y="218" width="800" height="114" rx="8" fill="url(#brokerGrad)" stroke="#0e4838" stroke-width="1.5"/>
+  <rect x="80" y="218" width="800" height="4" rx="8 8 0 0" fill="#14b8a6"/>
+  <rect x="80" y="222" width="800" height="4" fill="#14b8a6"/>
+</g>
+
+<!-- broker glow backdrop -->
+<ellipse cx="452" cy="278" rx="300" ry="40" fill="#14b8a6" class="glow-pulse" filter="url(#glow-teal)"/>
+
+<!-- broker title -->
+<text x="116" y="242" font-size="13" font-weight="700" letter-spacing="0.1em" fill="#14b8a6" filter="url(#text-glow)">📨 MOSQUITTO MQTT BROKER</text>
+<text x="116" y="254" font-family="'JetBrains Mono'" font-size="9" fill="#0e5040" letter-spacing="0.1em">Port 8883 · TLS 1.3 · JWT Auth · QoS 1 · Docker Container</text>
+
+<!-- topic groups -->
+<!-- Pi topics -->
+<rect x="116" y="260" width="172" height="60" rx="5" fill="#1a0818" stroke="#7a2060" stroke-width="1" opacity="0.8"/>
+<text x="126" y="272" font-family="'JetBrains Mono'" font-size="8" fill="#c84b9e" letter-spacing="0.15em">PI TOPICS (publish)</text>
+<text x="126" y="286" font-family="'JetBrains Mono'" font-size="9" fill="#9a4080">turbine/+/telemetry</text>
+<text x="126" y="298" font-family="'JetBrains Mono'" font-size="9" fill="#9a4080">turbine/+/heartbeat</text>
+<text x="126" y="310" font-family="'JetBrains Mono'" font-size="9" fill="#f87171">turbine/+/fault</text>
+
+<!-- Domain event topics - with scrolling strip -->
+<rect x="300" y="260" width="302" height="60" rx="5" fill="#020e0c" stroke="#0e4838" stroke-width="1" opacity="0.8"/>
+<text x="310" y="272" font-family="'JetBrains Mono'" font-size="8" fill="#14b8a6" letter-spacing="0.15em">DOMAIN EVENT TOPICS (cross-service bus)</text>
+<!-- scrolling topics -->
+<clipPath id="clip-topics"><rect x="304" y="278" width="292" height="38"/></clipPath>
+<g clip-path="url(#clip-topics)">
+  <g class="scroll-grp">
+    <text x="310" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#3b82f6">events/registry/#</text>
+    <text x="430" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#2a4060">·</text>
+    <text x="440" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#14b8a6">events/telemetry/#</text>
+    <text x="568" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#2a4060">·</text>
+    <text x="578" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#f59e0b">events/operational/#</text>
+    <text x="716" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#2a4060">·</text>
+    <text x="726" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#a78bfa">events/weather/#</text>
+    <!-- duplicate for loop -->
+    <text x="864" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#2a4060">·</text>
+    <text x="874" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#3b82f6">events/registry/#</text>
+    <text x="994" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#2a4060">·</text>
+    <text x="1004" y="290" font-family="'JetBrains Mono'" font-size="9" fill="#14b8a6">events/telemetry/#</text>
+  </g>
+</g>
+<text x="310" y="308" font-family="'JetBrains Mono'" font-size="9" fill="#2a6050">SVC-1 → SVC-2/3  ·  SVC-2 → SVC-3  ·  SVC-3 → SVC-2 · downstream</text>
+<text x="310" y="318" font-family="'JetBrains Mono'" font-size="9" fill="#2a6050">Weather → SVC-3  ·  All async · No direct HTTP between services</text>
+
+<!-- Stats mini -->
+<rect x="614" y="260" width="250" height="60" rx="5" fill="#080e0c" stroke="#0e3028" stroke-width="1" opacity="0.8"/>
+<text x="624" y="272" font-family="'JetBrains Mono'" font-size="8" fill="#0e6050" letter-spacing="0.12em">RUNTIME</text>
+<g font-family="'JetBrains Mono'" font-size="9">
+  <text x="624" y="285" fill="#2a6050">telemetry interval</text><text x="726" y="285" fill="#14b8a6">5s / Pi</text>
+  <text x="624" y="297" fill="#2a6050">heartbeat</text><text x="726" y="297" fill="#4a9080">30s / Pi</text>
+  <text x="624" y="309" fill="#2a6050">offline trigger</text><text x="726" y="309" fill="#f87171">90s silence</text>
+  <text x="624" y="321" fill="#2a6050">auth</text><text x="726" y="321" fill="#f59e0b">TLS + JWT</text>
+</g>
+
+<!-- vertical dividers in broker -->
+<line x1="298" y1="262" x2="298" y2="318" stroke="#0e3028" stroke-width="1"/>
+<line x1="612" y1="262" x2="612" y2="318" stroke="#0e3028" stroke-width="1"/>
+
+
+<!-- ═══════════════════════════════════════════
+     MICROSERVICES
+     ═══════════════════════════════════════════ -->
+
+<!-- SVC-1: Turbine Registry -->
+<g filter="url(#shadow)">
+  <rect x="80" y="368" width="252" height="130" rx="7" fill="url(#svc1Grad)" stroke="#1d3a7a" stroke-width="1.5"/>
+  <rect x="80" y="368" width="252" height="4" rx="7 7 0 0" fill="#1d4ed8"/>
+  <rect x="80" y="372" width="252" height="4" fill="#1d4ed8"/>
+</g>
+<!-- port badge -->
+<rect x="282" y="374" width="42" height="14" rx="3" fill="#0a1830" stroke="#1d3a7a" stroke-width="1"/>
+<text x="303" y="384" font-family="'JetBrains Mono'" font-size="8" fill="#3b82f6" text-anchor="middle">:8001</text>
+
+<text x="100" y="393" font-size="9" font-family="'JetBrains Mono'" fill="#1d3a7a" letter-spacing="0.18em">SVC-1 · TURBINE REGISTRY</text>
+<text x="100" y="408" font-size="14" font-weight="700" fill="#3b82f6" letter-spacing="0.06em">📦 Turbine Registry</text>
+<text x="100" y="421" font-family="'JetBrains Mono'" font-size="9" fill="#2a4080">Turbine identity · Pi pairing · Farm</text>
+
+<g font-family="'JetBrains Mono'" font-size="9" fill="#1d3070">
+  <text x="100" y="435">Owns:</text><text x="134" y="435" fill="#4a70b0">Turbine · WindFarm · PiNode</text>
+  <text x="100" y="448">Pub:</text><text x="134" y="448" fill="#f59e0b">TurbineCommissioned</text>
+  <text x="100" y="460">Pub:</text><text x="134" y="460" fill="#f59e0b">PiNodeRegistered</text>
+  <text x="100" y="473">Sub:</text><text x="134" y="473" fill="#4a70b0">(source of truth)</text>
+</g>
+
+<!-- DB badge -->
+<rect x="88" y="482" width="102" height="10" rx="3" fill="#0a1020" stroke="#1d3a7a" stroke-width="1"/>
+<text x="100" y="490" font-family="'JetBrains Mono'" font-size="8" fill="#1d4ed8">🗄️ SQLite · turbines.db</text>
+
+<!-- Actors -->
+<g font-family="'JetBrains Mono'" font-size="8" fill="#1a2850">
+  <rect x="197" y="482" width="126" height="10" rx="3" fill="#0a1020" stroke="#1d3a7a" stroke-width="1"/>
+  <text x="208" y="490" fill="#1d4ed8">👤 Admin · Field Tech · Asset Mgr</text>
+</g>
+
+
+<!-- SVC-2: Telemetry Ingestion -->
+<g filter="url(#shadow)">
+  <rect x="358" y="368" width="252" height="130" rx="7" fill="url(#svc2Grad)" stroke="#0e4838" stroke-width="1.5"/>
+  <rect x="358" y="368" width="252" height="4" rx="7 7 0 0" fill="#0f766e"/>
+  <rect x="358" y="372" width="252" height="4" fill="#0f766e"/>
+</g>
+<rect x="560" y="374" width="42" height="14" rx="3" fill="#020e0a" stroke="#0e4838" stroke-width="1"/>
+<text x="581" y="384" font-family="'JetBrains Mono'" font-size="8" fill="#14b8a6" text-anchor="middle">:8002</text>
+
+<text x="378" y="393" font-size="9" font-family="'JetBrains Mono'" fill="#0e4030" letter-spacing="0.18em">SVC-2 · TELEMETRY INGESTION</text>
+<text x="378" y="408" font-size="14" font-weight="700" fill="#14b8a6" letter-spacing="0.06em">📡 Telemetry Ingestion</text>
+<text x="378" y="421" font-family="'JetBrains Mono'" font-size="9" fill="#0e4030">Pi pipeline · Watchdog · Thresholds</text>
+
+<g font-family="'JetBrains Mono'" font-size="9" fill="#0e3028">
+  <text x="378" y="435">Owns:</text><text x="412" y="435" fill="#2a7060">TelemetryReading · PiNodeConn</text>
+  <text x="378" y="448">Pub:</text><text x="412" y="448" fill="#f59e0b">ThresholdBreached</text>
+  <text x="378" y="460">Pub:</text><text x="412" y="460" fill="#f59e0b">TurbineWentOffline · BackOnline</text>
+  <text x="378" y="473">Sub:</text><text x="412" y="473" fill="#2a7060">PiNodeRegistered · LockedOut</text>
+</g>
+
+<rect x="366" y="482" width="140" height="10" rx="3" fill="#020e0a" stroke="#0e4838" stroke-width="1"/>
+<text x="378" y="490" font-family="'JetBrains Mono'" font-size="8" fill="#0f766e">⏱️ TimescaleDB · hypertable 90d</text>
+
+<rect x="512" y="482" width="90" height="10" rx="3" fill="#020e0a" stroke="#0e4838" stroke-width="1"/>
+<text x="524" y="490" font-family="'JetBrains Mono'" font-size="8" fill="#0f766e">p99 ingest &lt;100ms</text>
+
+
+<!-- SVC-3: Operational State -->
+<g filter="url(#shadow)">
+  <rect x="636" y="368" width="252" height="130" rx="7" fill="url(#svc3Grad)" stroke="#5a3008" stroke-width="1.5"/>
+  <rect x="636" y="368" width="252" height="4" rx="7 7 0 0" fill="#b45309"/>
+  <rect x="636" y="372" width="252" height="4" fill="#b45309"/>
+</g>
+<rect x="838" y="374" width="42" height="14" rx="3" fill="#100800" stroke="#5a3008" stroke-width="1"/>
+<text x="859" y="384" font-family="'JetBrains Mono'" font-size="8" fill="#f59e0b" text-anchor="middle">:8003</text>
+
+<text x="656" y="393" font-size="9" font-family="'JetBrains Mono'" fill="#5a2808" letter-spacing="0.18em">SVC-3 · OPERATIONAL STATE</text>
+<text x="656" y="408" font-size="14" font-weight="700" fill="#f59e0b" letter-spacing="0.06em">⚙️ Operational State</text>
+<text x="656" y="421" font-family="'JetBrains Mono'" font-size="9" fill="#5a3010">State machine · LOTO safety</text>
+
+<g font-family="'JetBrains Mono'" font-size="9" fill="#3a2008">
+  <text x="656" y="435">Owns:</text><text x="690" y="435" fill="#806030">OperationalState · LOTORecord</text>
+  <text x="656" y="448">Pub:</text><text x="690" y="448" fill="#f59e0b">TurbineRunning · TurbineTripped</text>
+  <text x="656" y="460">Pub:</text><text x="690" y="460" fill="#f59e0b">TurbineLockedOut · ReturnedToSvc</text>
+  <text x="656" y="473">Sub:</text><text x="690" y="473" fill="#806030">ThresholdBreached · WindLimit</text>
+</g>
+
+<!-- State mini pill row -->
+<g font-family="'JetBrains Mono'" font-size="8">
+  <rect x="644" y="480" width="40" height="13" rx="3" fill="#0a1a08" stroke="rgba(34,212,90,0.4)" stroke-width="1"/>
+  <text x="664" y="490" fill="#22d45a" text-anchor="middle">RUN</text>
+  <text x="690" y="490" fill="#2a4060">→</text>
+  <rect x="698" y="480" width="40" height="13" rx="3" fill="#1a1000" stroke="rgba(245,158,11,0.4)" stroke-width="1"/>
+  <text x="718" y="490" fill="#f59e0b" text-anchor="middle">CURT</text>
+  <text x="744" y="490" fill="#2a4060">→</text>
+  <rect x="752" y="480" width="36" height="13" rx="3" fill="#1a0800" stroke="rgba(248,113,113,0.4)" stroke-width="1"/>
+  <text x="770" y="490" fill="#f87171" text-anchor="middle">FAULT</text>
+  <text x="793" y="490" fill="#2a4060">→</text>
+  <rect x="800" y="480" width="36" height="13" rx="3" fill="#050a18" stroke="rgba(59,130,246,0.4)" stroke-width="1"/>
+  <text x="818" y="490" fill="#3b82f6" text-anchor="middle">MAINT</text>
+</g>
+
+
+<!-- ═══════════════════════════════════════════
+     INFRASTRUCTURE LAYER
+     ═══════════════════════════════════════════ -->
+
+<!-- Mosquitto -->
+<rect x="80" y="532" width="198" height="58" rx="6" fill="#030d0c" stroke="#0a3028" stroke-width="1"/>
+<text x="104" y="548" font-size="12" fill="#14b8a6" font-weight="700" letter-spacing="0.06em">📨 Mosquitto</text>
+<text x="104" y="560" font-family="'JetBrains Mono'" font-size="9" fill="#0a4030">eclipse-mosquitto:2.0</text>
+<text x="104" y="572" font-family="'JetBrains Mono'" font-size="9" fill="#0a3028">Port 8883 · TLS certs · passwd</text>
+<text x="88" y="580" font-size="18">📨</text>
+
+<!-- TimescaleDB -->
+<rect x="294" y="532" width="198" height="58" rx="6" fill="#020e0a" stroke="#0a4030" stroke-width="1"/>
+<text x="318" y="548" font-size="12" fill="#14b8a6" font-weight="700" letter-spacing="0.06em">⏱️ TimescaleDB</text>
+<text x="318" y="560" font-family="'JetBrains Mono'" font-size="9" fill="#0a4030">timescale/timescaledb:pg16</text>
+<text x="318" y="572" font-family="'JetBrains Mono'" font-size="9" fill="#0a3028">Port 5432 · 90d retention</text>
+<text x="302" y="580" font-size="18">🗄️</text>
+
+<!-- Keycloak -->
+<rect x="508" y="532" width="198" height="58" rx="6" fill="#100a04" stroke="#4a2808" stroke-width="1"/>
+<text x="532" y="548" font-size="12" fill="#f59e0b" font-weight="700" letter-spacing="0.06em">🔐 Keycloak</text>
+<text x="532" y="560" font-family="'JetBrains Mono'" font-size="9" fill="#4a2808">keycloak:24.0 · Port 8080</text>
+<text x="532" y="572" font-family="'JetBrains Mono'" font-size="9" fill="#3a2008">JWT issuer · 5 roles · windcore</text>
+<text x="516" y="580" font-size="18">🔐</text>
+
+<!-- Docker Compose -->
+<rect x="722" y="532" width="158" height="58" rx="6" fill="#080a10" stroke="#1a2040" stroke-width="1"/>
+<text x="746" y="548" font-size="12" fill="#3b82f6" font-weight="700" letter-spacing="0.06em">🐳 Docker Compose</text>
+<text x="746" y="560" font-family="'JetBrains Mono'" font-size="9" fill="#1a2040">docker-compose.yml</text>
+<text x="746" y="572" font-family="'JetBrains Mono'" font-size="9" fill="#1a2040">1 command → full stack</text>
+<text x="730" y="580" font-size="18">🐳</text>
+
+
+<!-- ═══════════════════════════════════════════
+     RIGHT PANEL: WEATHER + ACTORS
+     ═══════════════════════════════════════════ -->
+
+<!-- Weather External -->
+<g filter="url(#shadow)">
+  <rect x="900" y="246" width="164" height="100" rx="7" fill="#0a0a14" stroke="#3a2878" stroke-width="1.5"/>
+  <rect x="900" y="246" width="164" height="4" rx="7 7 0 0" fill="#a78bfa"/>
+  <rect x="900" y="250" width="164" height="4" fill="#a78bfa"/>
+</g>
+<text x="920" y="270" font-size="12" font-weight="700" fill="#a78bfa" letter-spacing="0.06em">🌦️ Weather API</text>
+<text x="920" y="282" font-family="'JetBrains Mono'" font-size="9" fill="#4a3070">External · ACL adapter</text>
+<text x="920" y="296" font-family="'JetBrains Mono'" font-size="9" fill="#4a3070">Open-Meteo / OWM</text>
+<text x="920" y="310" font-family="'JetBrains Mono'" font-size="9" fill="#4a3070">poll 10min → domain event</text>
+<text x="920" y="324" font-family="'JetBrains Mono'" font-size="8" fill="#a78bfa">WindLimitExceeded →</text>
+<text x="920" y="334" font-family="'JetBrains Mono'" font-size="8" fill="#a78bfa">StormWarningReceived →</text>
+
+<!-- Actors panel -->
+<g filter="url(#shadow)">
+  <rect x="900" y="368" width="164" height="198" rx="7" fill="#080c10" stroke="#1a2840" stroke-width="1.5"/>
+  <rect x="900" y="368" width="164" height="4" rx="7 7 0 0" fill="#22d45a"/>
+  <rect x="900" y="372" width="164" height="4" fill="#22d45a"/>
+</g>
+<text x="920" y="392" font-size="9" font-family="'JetBrains Mono'" fill="#1a4030" letter-spacing="0.18em">ACTORS / ROLES</text>
+
+<g font-size="11" font-weight="600" letter-spacing="0.04em">
+  <rect x="910" y="400" width="144" height="28" rx="5" fill="#050a14" stroke="#1d3a7a" stroke-width="1"/>
+  <text x="930" y="418" fill="#3b82f6">🖥️ Control Room Operator</text>
+
+  <rect x="910" y="434" width="144" height="28" rx="5" fill="#050a14" stroke="#0e4838" stroke-width="1"/>
+  <text x="930" y="452" fill="#14b8a6">🛠️ Maintenance Planner</text>
+
+  <rect x="910" y="468" width="144" height="28" rx="5" fill="#100800" stroke="#5a3008" stroke-width="1"/>
+  <text x="930" y="486" fill="#f59e0b">🦺 Safety Officer</text>
+
+  <rect x="910" y="502" width="144" height="28" rx="5" fill="#050a14" stroke="#1d3a7a" stroke-width="1"/>
+  <text x="930" y="520" fill="#3b82f6">👤 Admin</text>
+
+  <rect x="910" y="536" width="144" height="22" rx="5" fill="#0a0a0a" stroke="#1a1a1a" stroke-width="1"/>
+  <text x="920" y="551" font-family="'JetBrains Mono'" font-size="8" fill="#2a4060">All auth via Keycloak JWT</text>
+</g>
+
+
+<!-- ═══════════════════════════════════════════
+     CONNECTOR LINES (static dashed)
+     ═══════════════════════════════════════════ -->
+
+<!-- Pi1 → Broker -->
+<path d="M 165 184 L 165 222" stroke="#7a2060" stroke-width="1.5" stroke-dasharray="4 3" fill="none" class="dash-flow" marker-end="url(#arr-pi)"/>
+<!-- Pi2 → Broker -->
+<path d="M 340 184 L 340 222" stroke="#7a2060" stroke-width="1.5" stroke-dasharray="4 3" fill="none" class="dash-flow" marker-end="url(#arr-pi)"/>
+
+<!-- Broker → SVC1 -->
+<path d="M 206 332 L 206 368" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4 3" fill="none" class="dash-flow" marker-end="url(#arr-blue)"/>
+<!-- Broker → SVC2 -->
+<path d="M 484 332 L 484 368" stroke="#14b8a6" stroke-width="1.5" stroke-dasharray="4 3" fill="none" class="dash-flow" marker-end="url(#arr-teal)"/>
+<!-- Broker → SVC3 -->
+<path d="M 762 332 L 762 368" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" fill="none" class="dash-flow" marker-end="url(#arr-amber)"/>
+
+<!-- SVC1 ← → SVC2 cross-context -->
+<path d="M 332 420 L 358 420" stroke="#22d45a" stroke-width="1.2" stroke-dasharray="3 3" fill="none" marker-end="url(#arr-green)"/>
+<!-- SVC2 ← → SVC3 cross-context -->
+<path d="M 610 420 L 636 420" stroke="#22d45a" stroke-width="1.2" stroke-dasharray="3 3" fill="none" marker-end="url(#arr-green)"/>
+
+<!-- Weather → Broker -->
+<path d="M 900 300 L 880 300 L 700 300 L 680 332" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4 3" fill="none" class="dash-flow" marker-end="url(#arr-blue)"/>
+
+<!-- Services → Infra (subtle) -->
+<path d="M 206 498 L 206 532" stroke="#1a2040" stroke-width="1" stroke-dasharray="2 4" fill="none" opacity="0.5"/>
+<path d="M 484 498 L 484 532" stroke="#0e3028" stroke-width="1" stroke-dasharray="2 4" fill="none" opacity="0.5"/>
+<path d="M 762 498 L 762 560" stroke="#3a2008" stroke-width="1" stroke-dasharray="2 4" fill="none" opacity="0.3"/>
+
+
+<!-- ═══════════════════════════════════════════
+     ANIMATED PACKETS
+     ═══════════════════════════════════════════ -->
+
+<!-- Pi1 → Broker packets -->
+<circle r="4" fill="#e879a0" filter="url(#glow-soft)" class="pkt d1"
+  style="offset-path:path('M 165 184 L 165 218'); offset-rotate:auto; animation: pkt 2.4s ease-in-out infinite;"/>
+<circle r="4" fill="#e879a0" filter="url(#glow-soft)" class="pkt d3"
+  style="offset-path:path('M 165 184 L 165 218'); offset-rotate:auto; animation: pkt 2.4s ease-in-out 1.2s infinite;"/>
+
+<!-- Pi2 → Broker packets -->
+<circle r="4" fill="#c06898" filter="url(#glow-soft)" class="pkt d2"
+  style="offset-path:path('M 340 184 L 340 218'); offset-rotate:auto; animation: pkt 2.4s ease-in-out 0.6s infinite;"/>
+
+<!-- Broker → SVC1 -->
+<circle r="4" fill="#3b82f6" filter="url(#glow-soft)"
+  style="offset-path:path('M 206 332 L 206 362'); offset-rotate:auto; animation: pkt 2.8s ease-in-out 0.4s infinite;"/>
+
+<!-- Broker → SVC2 -->
+<circle r="4" fill="#14b8a6" filter="url(#glow-soft)"
+  style="offset-path:path('M 484 332 L 484 362'); offset-rotate:auto; animation: pkt 2.8s ease-in-out 0.0s infinite;"/>
+<circle r="3" fill="#14b8a6" filter="url(#glow-soft)"
+  style="offset-path:path('M 484 332 L 484 362'); offset-rotate:auto; animation: pkt 2.8s ease-in-out 1.4s infinite;"/>
+
+<!-- Broker → SVC3 -->
+<circle r="4" fill="#f59e0b" filter="url(#glow-soft)"
+  style="offset-path:path('M 762 332 L 762 362'); offset-rotate:auto; animation: pkt 2.8s ease-in-out 0.8s infinite;"/>
+
+<!-- SVC2 → SVC3 cross event -->
+<circle r="3" fill="#22d45a" filter="url(#glow-soft)"
+  style="offset-path:path('M 612 420 L 634 420'); offset-rotate:auto; animation: pkt 2.0s linear 0.0s infinite;"/>
+<circle r="3" fill="#22d45a" filter="url(#glow-soft)"
+  style="offset-path:path('M 612 420 L 634 420'); offset-rotate:auto; animation: pkt 2.0s linear 1.0s infinite;"/>
+
+<!-- SVC1 → SVC2 cross event -->
+<circle r="3" fill="#22d45a" filter="url(#glow-soft)"
+  style="offset-path:path('M 334 420 L 356 420'); offset-rotate:auto; animation: pkt 2.0s linear 0.5s infinite;"/>
+
+<!-- Weather → Broker -->
+<circle r="3.5" fill="#a78bfa" filter="url(#glow-soft)"
+  style="offset-path:path('M 900 300 L 682 330'); offset-rotate:auto; animation: pkt 3.5s ease-in-out 1.5s infinite;"/>
+
+
+<!-- ═══════════════════════════════════════════
+     LEGEND (bottom-right corner)
+     ═══════════════════════════════════════════ -->
+<rect x="900" y="600" width="172" height="72" rx="5" fill="#060a0e" stroke="#0e1820" stroke-width="1"/>
+<text x="914" y="614" font-family="'JetBrains Mono'" font-size="8" fill="#1a3040" letter-spacing="0.18em">LEGEND</text>
+
+<g font-family="'JetBrains Mono'" font-size="9">
+  <circle cx="916" cy="625" r="4" fill="#e879a0"/>
+  <text x="926" y="629" fill="#4a3050">Pi Hardware / ACL</text>
+
+  <circle cx="916" cy="638" r="4" fill="#14b8a6"/>
+  <text x="926" y="642" fill="#2a5040">MQTT Message Bus</text>
+
+  <circle cx="916" cy="651" r="4" fill="#22d45a"/>
+  <text x="926" y="655" fill="#2a5030">Domain Event Flow</text>
+
+  <circle cx="916" cy="664" r="4" fill="#a78bfa"/>
+  <text x="926" y="668" fill="#3a2850">External Integration</text>
+</g>
+
+<!-- bottom watermark -->
+<text x="540" y="672" font-family="'JetBrains Mono'" font-size="8" fill="#0e1820" text-anchor="middle" letter-spacing="0.14em">WindCore IIoT · Wind Turbine Digital Twin · MVP v1.0 · Training Setup · 3-Microservice Architecture</text>
+
+</svg>
+</div>
+
+</body>
+</html>

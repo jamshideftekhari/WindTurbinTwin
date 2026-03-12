@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wind Energy IIoT — Domain Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07090c;
+    --surface: #0d1117;
+    --surface2: #131b24;
+    --surface3: #1a2433;
+    --border: #1e2d3d;
+    --border2: #2a3f54;
+    --text: #d8e8f0;
+    --muted: #5a7a90;
+    --subtle: #243444;
+
+    --green: #22d45a;
+    --green-dim: rgba(34,212,90,0.12);
+    --green-border: rgba(34,212,90,0.25);
+
+    --blue: #38b6ff;
+    --blue-dim: rgba(56,182,255,0.1);
+    --blue-border: rgba(56,182,255,0.25);
+
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.1);
+    --amber-border: rgba(245,158,11,0.25);
+
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.1);
+    --red-border: rgba(239,68,68,0.25);
+
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.1);
+    --purple-border: rgba(167,139,250,0.25);
+
+    --slate: #64748b;
+    --slate-dim: rgba(100,116,139,0.1);
+    --slate-border: rgba(100,116,139,0.25);
+
+    /* Domain type colours */
+    --core-c:    #22d45a;
+    --support-c: #38b6ff;
+    --generic-c: #f59e0b;
+    --ext-c:     #a78bfa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── SCANLINE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .header-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .brand-icon {
+    width: 44px; height: 44px;
+    border: 1.5px solid var(--green-border);
+    border-radius: 8px;
+    background: var(--green-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+
+  .brand-text {}
+  .brand-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .scope-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 14px;
+    border: 1px solid var(--green-border);
+    border-radius: 3px;
+    background: var(--green-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--green);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .scope-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: blink 1.8s infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .l-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  .l-pip {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: sticky;
+    top: 0;
+    z-index: 80;
+  }
+
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    padding: 14px 28px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* ── SECTIONS ── */
+  .section { display: none; }
+  .section.active { display: block; animation: fadeIn 0.25s ease; }
+
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(8px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .pad { padding: 40px 48px; }
+
+  /* ── SECTION HEADER ── */
+  .sh {
+    margin-bottom: 36px;
+  }
+
+  .sh-eye {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 8px;
+  }
+
+  .sh-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .sh-sub {
+    font-size: 14px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 300;
+    max-width: 680px;
+    line-height: 1.7;
+  }
+
+  /* ── DOMAIN TYPE SECTIONS ── */
+  .type-block { margin-bottom: 48px; }
+
+  .type-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .type-pill {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 3px 12px;
+    border-radius: 2px;
+    border: 1px solid;
+  }
+
+  .type-pill.core    { color: var(--core-c);    border-color: var(--green-border);  background: var(--green-dim);  }
+  .type-pill.support { color: var(--support-c); border-color: var(--blue-border);   background: var(--blue-dim);   }
+  .type-pill.generic { color: var(--generic-c); border-color: var(--amber-border);  background: var(--amber-dim);  }
+  .type-pill.ext     { color: var(--ext-c);     border-color: var(--purple-border); background: var(--purple-dim); }
+
+  .type-desc {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 300;
+  }
+
+  /* ── DOMAIN CARDS ── */
+  .domains-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+  }
+
+  .dcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .dcard::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+  }
+
+  .dcard.core::before    { background: var(--core-c); }
+  .dcard.support::before { background: var(--support-c); }
+  .dcard.generic::before { background: var(--generic-c); }
+  .dcard.ext::before     { background: var(--ext-c); }
+
+  .dcard:hover { border-color: var(--border2); transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+  .dcard.open  { border-color: var(--green-border); }
+
+  .dcard-head {
+    padding: 16px 18px 14px 22px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .dcard-icon { font-size: 26px; margin-bottom: 6px; }
+
+  .dcard-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .dcard-tagline {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.5;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 300;
+  }
+
+  .expand-icon {
+    font-size: 18px;
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 0.2s;
+  }
+
+  .dcard.open .expand-icon { transform: rotate(45deg); color: var(--green); }
+
+  .dcard-detail {
+    display: none;
+    padding: 0 18px 18px 22px;
+    border-top: 1px solid var(--border);
+    margin-top: 0;
+    padding-top: 14px;
+  }
+
+  .dcard.open .dcard-detail { display: block; }
+
+  .detail-row { margin-bottom: 12px; }
+
+  .detail-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .dtag {
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 400;
+  }
+
+  .dtag.event   { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); color: #f0c060; }
+  .dtag.agg     { background: rgba(56,182,255,0.1);  border: 1px solid rgba(56,182,255,0.2);  color: #80d0ff; }
+  .dtag.actor   { background: rgba(34,212,90,0.08);  border: 1px solid rgba(34,212,90,0.2);   color: #80e8a0; }
+
+  /* ── CONTEXT MAP ── */
+  .ctx-canvas {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 40px;
+    position: relative;
+    min-height: 580px;
+    overflow: hidden;
+  }
+
+  /* Grid lines */
+  .ctx-canvas::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+  }
+
+  .ctx-node {
+    position: absolute;
+    border-radius: 6px;
+    padding: 12px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1.5px solid;
+    z-index: 2;
+    min-width: 120px;
+  }
+
+  .ctx-node:hover { transform: scale(1.06); box-shadow: 0 8px 28px rgba(0,0,0,0.5); z-index: 10; }
+
+  .ctx-node.core    { background: var(--green-dim);  border-color: var(--core-c);    color: var(--core-c);    }
+  .ctx-node.support { background: var(--blue-dim);   border-color: var(--support-c); color: var(--support-c); }
+  .ctx-node.generic { background: var(--amber-dim);  border-color: var(--generic-c); color: var(--generic-c); }
+  .ctx-node.ext     { background: var(--purple-dim); border-color: var(--ext-c);     color: var(--ext-c);     }
+
+  .ctx-node-icon { font-size: 20px; margin-bottom: 4px; }
+  .ctx-node-name { font-family: 'Barlow Condensed', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.2; }
+  .ctx-node-rel  { font-family: 'JetBrains Mono', monospace; font-size: 9px; opacity: 0.7; margin-top: 3px; }
+
+  /* centre hub */
+  .ctx-hub {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 130px; height: 130px;
+    border-radius: 50%;
+    background: var(--green-dim);
+    border: 2px solid var(--core-c);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--core-c);
+    text-align: center;
+    box-shadow: 0 0 40px rgba(34,212,90,0.1), 0 0 0 12px rgba(34,212,90,0.04);
+    z-index: 5;
+  }
+
+  .ctx-hub-icon { font-size: 28px; margin-bottom: 6px; }
+
+  /* SVG lines */
+  .ctx-lines {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* ── RELATIONSHIPS TABLE ── */
+  .rel-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .rel-table th {
+    background: var(--surface2);
+    padding: 12px 18px;
+    text-align: left;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+
+  .rel-table td {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    line-height: 1.6;
+  }
+
+  .rel-table tr:last-child td { border-bottom: none; }
+  .rel-table tr:hover td { background: var(--surface2); }
+
+  .rel-pattern {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .arrow-cell { color: var(--muted); text-align: center; }
+
+  /* ── ES READINESS ── */
+  .es-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+  }
+
+  .es-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .es-card:hover { border-color: var(--border2); }
+
+  .es-card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .es-icon { font-size: 24px; }
+
+  .es-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    flex: 1;
+  }
+
+  .es-priority {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .es-priority.p1 { background: var(--red-dim);   border: 1px solid var(--red-border);   color: var(--red);    }
+  .es-priority.p2 { background: var(--amber-dim); border: 1px solid var(--amber-border); color: var(--amber);  }
+  .es-priority.p3 { background: var(--green-dim); border: 1px solid var(--green-border); color: var(--green);  }
+
+  .es-body { padding: 16px 20px; }
+
+  .es-reason {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 300;
+  }
+
+  .es-events { display: flex; flex-direction: column; gap: 4px; }
+
+  .es-event {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    background: var(--surface2);
+    border-left: 2px solid var(--amber);
+    border-radius: 0 3px 3px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #f0c060;
+  }
+
+  .es-hotspots { margin-top: 12px; }
+
+  .es-hotspot {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 5px 10px;
+    background: var(--red-dim);
+    border-left: 2px solid var(--red);
+    border-radius: 0 3px 3px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #fca5a5;
+    margin-bottom: 4px;
+    line-height: 1.5;
+  }
+
+  /* ── CALLOUT ── */
+  .callout {
+    background: var(--surface2);
+    border-left: 3px solid var(--green);
+    border-radius: 0 6px 6px 0;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.75;
+    margin-bottom: 28px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 300;
+  }
+
+  .callout strong { color: var(--text); }
+
+  @media (max-width: 768px) {
+    .header, .pad { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-brand">
+    <div class="brand-icon">🌬️</div>
+    <div class="brand-text">
+      <div class="brand-name">WindCore IIoT</div>
+      <div class="brand-sub">Industrial IoT · Wind Energy Operations</div>
+    </div>
+  </div>
+  <div class="header-meta">
+    <div class="scope-badge">Scope: Turbine Status &amp; Maintenance</div>
+    <div class="legend">
+      <div class="l-item"><div class="l-pip" style="background:var(--core-c)"></div> Core</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--support-c)"></div> Supporting</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--generic-c)"></div> Generic</div>
+      <div class="l-item"><div class="l-pip" style="background:var(--ext-c)"></div> External</div>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('domains',this)">All Domains</button>
+  <button class="tab" onclick="showTab('context',this)">Context Map</button>
+  <button class="tab" onclick="showTab('relations',this)">Relationships</button>
+  <button class="tab" onclick="showTab('readiness',this)">ES Readiness</button>
+</div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- TAB 1: ALL DOMAINS                           -->
+<!-- ══════════════════════════════════════════════ -->
+<div class="section active pad" id="domains">
+  <div class="sh">
+    <div class="sh-eye">DDD Domain Classification</div>
+    <div class="sh-title">Domain Landscape</div>
+    <div class="sh-sub">7 domains scoped to turbine status monitoring and maintenance. Classified by strategic importance — core domains are where the competitive advantage lives; click any card to expand.</div>
+  </div>
+
+  <div class="callout">
+    <strong>Scope constraint applied:</strong> This analysis is limited to turbine status &amp; maintenance only. Domains like Energy Trading, Grid Management, and Financial Reporting exist in the real company but are out of scope here. The 7 domains below are the minimal complete set needed to operate and maintain a wind turbine fleet.
+  </div>
+
+  <!-- CORE -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill core">Core Domain</span>
+      <span class="type-desc">Competitive advantage. Build, invest, own. Never outsource.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard core" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🌀</div>
+            <div class="dcard-name">Turbine Status & Telemetry</div>
+            <div class="dcard-tagline">Real-time monitoring of turbine operational state, SCADA sensor data, and performance metrics.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">Turbine Started</span>
+              <span class="dtag event">Turbine Stopped</span>
+              <span class="dtag event">Sensor Reading Received</span>
+              <span class="dtag event">Performance Threshold Breached</span>
+              <span class="dtag event">Curtailment Activated</span>
+              <span class="dtag event">Fault Code Raised</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Aggregates</div>
+            <div class="tag-row">
+              <span class="dtag agg">Turbine</span>
+              <span class="dtag agg">TelemetryReading</span>
+              <span class="dtag agg">OperationalState</span>
+              <span class="dtag agg">WindFarm</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Actors</div>
+            <div class="tag-row">
+              <span class="dtag actor">SCADA System</span>
+              <span class="dtag actor">Control Room Operator</span>
+              <span class="dtag actor">System (Auto)</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Why Core</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6">The heart of the business. No other company has your exact turbine fleet, terrain, and operational profile. Real-time status is your primary product.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard core" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">⚡</div>
+            <div class="dcard-name">Fault Detection & Diagnostics</div>
+            <div class="dcard-tagline">Automated detection, classification, and root-cause analysis of turbine faults and anomalies.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">Fault Detected</span>
+              <span class="dtag event">Fault Classified</span>
+              <span class="dtag event">Anomaly Detected</span>
+              <span class="dtag event">Root Cause Identified</span>
+              <span class="dtag event">Fault Cleared</span>
+              <span class="dtag event">Vibration Anomaly Detected</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Aggregates</div>
+            <div class="tag-row">
+              <span class="dtag agg">Fault</span>
+              <span class="dtag agg">DiagnosticReport</span>
+              <span class="dtag agg">FaultPattern</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Actors</div>
+            <div class="tag-row">
+              <span class="dtag actor">Diagnostic Engine (AI)</span>
+              <span class="dtag actor">Control Room Operator</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Why Core</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6">Early fault detection = avoided downtime = revenue. Your diagnostic models trained on your fleet's history are a unique competitive asset.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard core" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🔧</div>
+            <div class="dcard-name">Maintenance Planning & Execution</div>
+            <div class="dcard-tagline">Work order lifecycle, technician dispatch, preventive and corrective maintenance scheduling.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">Work Order Created</span>
+              <span class="dtag event">Technician Dispatched</span>
+              <span class="dtag event">Maintenance Started</span>
+              <span class="dtag event">Component Replaced</span>
+              <span class="dtag event">Maintenance Completed</span>
+              <span class="dtag event">Turbine Returned to Service</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Aggregates</div>
+            <div class="tag-row">
+              <span class="dtag agg">WorkOrder</span>
+              <span class="dtag agg">MaintenanceJob</span>
+              <span class="dtag agg">Technician</span>
+              <span class="dtag agg">ServiceInterval</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Actors</div>
+            <div class="tag-row">
+              <span class="dtag actor">Maintenance Planner</span>
+              <span class="dtag actor">Field Technician</span>
+              <span class="dtag actor">Safety Officer</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Why Core</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6">Maintenance scheduling is directly tied to turbine availability and energy yield. Optimal scheduling across a fleet is complex domain logic unique to your operations.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SUPPORTING -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill support">Supporting Domain</span>
+      <span class="type-desc">Enables the core. Custom-built but not your differentiator. May be outsourced later.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard support" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🏭</div>
+            <div class="dcard-name">Asset & Component Registry</div>
+            <div class="dcard-tagline">Physical inventory of turbines, blades, gearboxes, nacelles — with lifecycle and warranty tracking.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">Turbine Commissioned</span>
+              <span class="dtag event">Component Installed</span>
+              <span class="dtag event">Component Decommissioned</span>
+              <span class="dtag event">Warranty Expiring</span>
+              <span class="dtag event">Inspection Due</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Aggregates</div>
+            <div class="tag-row">
+              <span class="dtag agg">TurbineAsset</span>
+              <span class="dtag agg">Component</span>
+              <span class="dtag agg">ComponentHistory</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Actors</div>
+            <div class="tag-row">
+              <span class="dtag actor">Asset Manager</span>
+              <span class="dtag actor">Field Technician</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard support" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🌤️</div>
+            <div class="dcard-name">Environmental & Weather Context</div>
+            <div class="dcard-tagline">Wind speed, direction, temperature, icing conditions, and storm alerts that affect turbine operations.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">Storm Warning Issued</span>
+              <span class="dtag event">Icing Condition Detected</span>
+              <span class="dtag event">Wind Speed Limit Exceeded</span>
+              <span class="dtag event">Safe Operating Window Opened</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Aggregates</div>
+            <div class="tag-row">
+              <span class="dtag agg">WeatherObservation</span>
+              <span class="dtag agg">OperatingEnvelope</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Actors</div>
+            <div class="tag-row">
+              <span class="dtag actor">Weather Service (External)</span>
+              <span class="dtag actor">System (Auto)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard support" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🔔</div>
+            <div class="dcard-name">Alerting & Incident Management</div>
+            <div class="dcard-tagline">Alert routing, escalation policies, on-call management, and incident lifecycle for all turbine events.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">Alert Raised</span>
+              <span class="dtag event">Alert Acknowledged</span>
+              <span class="dtag event">Incident Escalated</span>
+              <span class="dtag event">SLA Breached</span>
+              <span class="dtag event">Incident Resolved</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Aggregates</div>
+            <div class="tag-row">
+              <span class="dtag agg">Alert</span>
+              <span class="dtag agg">Incident</span>
+              <span class="dtag agg">EscalationPolicy</span>
+              <span class="dtag agg">OnCallSchedule</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Key Actors</div>
+            <div class="tag-row">
+              <span class="dtag actor">Control Room Operator</span>
+              <span class="dtag actor">On-Call Engineer</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- GENERIC -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill generic">Generic Domain</span>
+      <span class="type-desc">Necessary but not differentiating. Buy SaaS or use open-source. Don't build.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard generic" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">👤</div>
+            <div class="dcard-name">Identity & Access Management</div>
+            <div class="dcard-tagline">Authentication, role-based access, and multi-site user management.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Key Domain Events</div>
+            <div class="tag-row">
+              <span class="dtag event">User Authenticated</span>
+              <span class="dtag event">Role Assigned</span>
+              <span class="dtag event">Access Revoked</span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Recommended approach</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-top:4px">Keycloak, Azure AD, or Auth0. Roles: Control Room Operator, Maintenance Planner, Field Technician, Safety Officer, Asset Manager.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EXTERNAL -->
+  <div class="type-block">
+    <div class="type-header">
+      <span class="type-pill ext">External Domain</span>
+      <span class="type-desc">Outside your boundary. You integrate, not own. Protect your model with Anti-Corruption Layers.</span>
+    </div>
+    <div class="domains-grid">
+
+      <div class="dcard ext" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">📡</div>
+            <div class="dcard-name">SCADA / OEM Control Systems</div>
+            <div class="dcard-tagline">Turbine manufacturer control systems (Siemens Gamesa, Vestas, GE) — the source of raw telemetry.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Integration Pattern</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-top:4px"><strong style="color:var(--ext-c)">Anti-Corruption Layer (ACL).</strong> Each OEM has its own data model, protocol (OPC-UA, Modbus, proprietary), and fault code namespace. The ACL translates all of these into your unified domain language. Critical: never let OEM terminology leak into your core aggregates.</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Integration Events</div>
+            <div class="tag-row">
+              <span class="dtag event">OPC-UA Data Point Received</span>
+              <span class="dtag event">OEM Fault Code Received</span>
+              <span class="dtag event">SCADA Command Sent</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dcard ext" onclick="toggleCard(this)">
+        <div class="dcard-head">
+          <div>
+            <div class="dcard-icon">🌦️</div>
+            <div class="dcard-name">Weather & Forecast Services</div>
+            <div class="dcard-tagline">External meteorological services providing wind forecasts, storm alerts, and icing predictions.</div>
+          </div>
+          <div class="expand-icon">+</div>
+        </div>
+        <div class="dcard-detail">
+          <div class="detail-row">
+            <div class="detail-label">Integration Pattern</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-top:4px"><strong style="color:var(--ext-c)">Conformist / ACL.</strong> Weather services define the API — you adapt. Use an ACL to translate forecast data into domain-meaningful OperatingEnvelope events.</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Examples</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:4px">DTN, The Weather Company, custom met-mast sensors on site</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- TAB 2: CONTEXT MAP                           -->
+<!-- ══════════════════════════════════════════════ -->
+<div class="section pad" id="context">
+  <div class="sh">
+    <div class="sh-eye">Bounded Context Map</div>
+    <div class="sh-title">Context Map</div>
+    <div class="sh-sub">How all bounded contexts relate spatially. Core domains form the centre. Supporting domains enable them. External systems enter through ACL gateways at the boundary. Hover any node.</div>
+  </div>
+
+  <div class="ctx-canvas">
+    <svg class="ctx-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <!-- lines from hub to surrounding nodes -->
+      <line x1="50" y1="50" x2="15" y2="12"  stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="82" y2="12"  stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="8"  y2="50"  stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="88" y2="50"  stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="20" y2="85"  stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="80" y2="85"  stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="50" y2="6"   stroke="#1e2d3d" stroke-width="0.3"/>
+      <line x1="50" y1="50" x2="50" y2="88"  stroke="#1e2d3d" stroke-width="0.3"/>
+    </svg>
+
+    <!-- HUB -->
+    <div class="ctx-hub">
+      <div class="ctx-hub-icon">🌀</div>
+      Turbine Status<br>&amp; Telemetry
+    </div>
+
+    <!-- CORE nodes -->
+    <div class="ctx-node core" style="left:2%;top:4%" title="Core Domain">
+      <div class="ctx-node-icon">⚡</div>
+      <div class="ctx-node-name">Fault Detection<br>&amp; Diagnostics</div>
+      <div class="ctx-node-rel">downstream ←</div>
+    </div>
+
+    <div class="ctx-node core" style="right:2%;top:4%" title="Core Domain">
+      <div class="ctx-node-icon">🔧</div>
+      <div class="ctx-node-name">Maintenance<br>Planning</div>
+      <div class="ctx-node-rel">← downstream</div>
+    </div>
+
+    <!-- SUPPORTING nodes -->
+    <div class="ctx-node support" style="left:0%;top:42%" title="Supporting">
+      <div class="ctx-node-icon">🏭</div>
+      <div class="ctx-node-name">Asset &amp;<br>Component Reg.</div>
+      <div class="ctx-node-rel">shared kernel</div>
+    </div>
+
+    <div class="ctx-node support" style="right:0%;top:42%" title="Supporting">
+      <div class="ctx-node-icon">🔔</div>
+      <div class="ctx-node-name">Alerting &amp;<br>Incident Mgmt</div>
+      <div class="ctx-node-rel">publisher</div>
+    </div>
+
+    <div class="ctx-node support" style="left:50%;bottom:2%;transform:translateX(-50%)" title="Supporting">
+      <div class="ctx-node-icon">🌤️</div>
+      <div class="ctx-node-name">Environmental<br>&amp; Weather</div>
+      <div class="ctx-node-rel">upstream →</div>
+    </div>
+
+    <!-- GENERIC nodes -->
+    <div class="ctx-node generic" style="left:5%;bottom:4%" title="Generic">
+      <div class="ctx-node-icon">👤</div>
+      <div class="ctx-node-name">Identity &amp;<br>Access</div>
+      <div class="ctx-node-rel">generic / IAM</div>
+    </div>
+
+    <!-- EXTERNAL nodes -->
+    <div class="ctx-node ext" style="left:50%;top:0%;transform:translateX(-50%)" title="External">
+      <div class="ctx-node-icon">📡</div>
+      <div class="ctx-node-name">SCADA / OEM<br>Systems</div>
+      <div class="ctx-node-rel">ACL gateway</div>
+    </div>
+
+    <div class="ctx-node ext" style="right:5%;bottom:4%" title="External">
+      <div class="ctx-node-icon">🌦️</div>
+      <div class="ctx-node-name">Weather &amp;<br>Forecast API</div>
+      <div class="ctx-node-rel">ACL / conformist</div>
+    </div>
+
+    <!-- Legend -->
+    <div style="position:absolute;bottom:16px;left:16px;display:flex;gap:12px;z-index:3;">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:0.1em">ACL = Anti-Corruption Layer</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- TAB 3: RELATIONSHIPS                         -->
+<!-- ══════════════════════════════════════════════ -->
+<div class="section pad" id="relations">
+  <div class="sh">
+    <div class="sh-eye">DDD Integration Patterns</div>
+    <div class="sh-title">Context Relationships</div>
+    <div class="sh-sub">How each bounded context integrates and which DDD pattern governs the relationship. These patterns define API contracts, event bus topics, and team dependencies.</div>
+  </div>
+
+  <div class="callout">
+    <strong>Key principle for Wind IIoT:</strong> The SCADA/OEM boundary is the most critical ACL in the system. Siemens Gamesa, Vestas, and GE all use different fault code namespaces, data models, and protocols. Without a hard ACL, their terminology contaminates every downstream domain.
+  </div>
+
+  <table class="rel-table">
+    <thead>
+      <tr>
+        <th>Upstream (provides)</th>
+        <th style="width:40px"></th>
+        <th>Downstream (consumes)</th>
+        <th>Pattern</th>
+        <th>What it means in practice</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>SCADA / OEM Systems</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Turbine Status &amp; Telemetry</td>
+        <td><span class="rel-pattern">Anti-Corruption Layer</span></td>
+        <td>OPC-UA / Modbus / proprietary data is translated by a protocol adapter. OEM fault codes (e.g. Vestas "E-0146") are mapped to your unified Fault taxonomy. OEM language never crosses the boundary.</td>
+      </tr>
+      <tr>
+        <td><strong>Weather &amp; Forecast API</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Environmental &amp; Weather Context</td>
+        <td><span class="rel-pattern">Conformist / ACL</span></td>
+        <td>You adapt to the weather service's API. A lightweight ACL translates forecast payloads into OperatingEnvelope domain events. If you switch providers, only the ACL changes.</td>
+      </tr>
+      <tr>
+        <td><strong>Turbine Status &amp; Telemetry</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Fault Detection &amp; Diagnostics</td>
+        <td><span class="rel-pattern">Published Language</span></td>
+        <td>Telemetry events (Sensor Reading Received, Performance Threshold Breached) are published on an event bus. Diagnostics subscribes. Never coupled to the telemetry write model.</td>
+      </tr>
+      <tr>
+        <td><strong>Turbine Status &amp; Telemetry</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Alerting &amp; Incident Mgmt</td>
+        <td><span class="rel-pattern">Published Language</span></td>
+        <td>Fault codes and threshold breaches are published as domain events. Alerting subscribes and handles routing, escalation, and on-call notification independently.</td>
+      </tr>
+      <tr>
+        <td><strong>Fault Detection &amp; Diagnostics</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Maintenance Planning</td>
+        <td><span class="rel-pattern">Customer / Supplier</span></td>
+        <td>A diagnosed fault triggers a maintenance need. Maintenance is the "customer" — it defines what data it needs from the Diagnostics "supplier" (fault classification, urgency, recommended action).</td>
+      </tr>
+      <tr>
+        <td><strong>Alerting &amp; Incident Mgmt</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Maintenance Planning</td>
+        <td><span class="rel-pattern">Customer / Supplier</span></td>
+        <td>A P1 incident automatically triggers an urgent work order in Maintenance. Maintenance defines the contract for what data it needs from an escalated incident.</td>
+      </tr>
+      <tr>
+        <td><strong>Asset &amp; Component Registry</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>All Core &amp; Supporting Domains</td>
+        <td><span class="rel-pattern">Shared Kernel</span></td>
+        <td>The TurbineAsset and Component model is a small shared kernel — a reference data contract. All domains reference TurbineId and ComponentId. Changes to the shared kernel must be coordinated across all teams.</td>
+      </tr>
+      <tr>
+        <td><strong>Environmental &amp; Weather Context</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Turbine Status &amp; Telemetry</td>
+        <td><span class="rel-pattern">Published Language</span></td>
+        <td>Weather events (Storm Warning Issued, Icing Condition Detected) are published and consumed by Telemetry to contextualise readings and trigger safe-mode policies.</td>
+      </tr>
+      <tr>
+        <td><strong>Maintenance Planning</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>Turbine Status &amp; Telemetry</td>
+        <td><span class="rel-pattern">Customer / Supplier</span></td>
+        <td>When maintenance starts, Turbine Status must be locked (inhibit alerts, change operational state to Under Maintenance). Telemetry is the supplier; Maintenance is the customer requesting this capability.</td>
+      </tr>
+      <tr>
+        <td><strong>Identity &amp; Access Mgmt</strong></td>
+        <td class="arrow-cell">→</td>
+        <td>All Domains</td>
+        <td><span class="rel-pattern">Conformist</span></td>
+        <td>All domains conform to the IAM token/role model. Using Keycloak or Azure AD — you adapt to their model, not the other way around.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- TAB 4: ES READINESS                          -->
+<!-- ══════════════════════════════════════════════ -->
+<div class="section pad" id="readiness">
+  <div class="sh">
+    <div class="sh-eye">Event Storming Workshop Planner</div>
+    <div class="sh-title">ES Readiness</div>
+    <div class="sh-sub">Which domains to storm first, why, and what to expect. Prioritised by complexity, hidden business logic, and risk of getting the model wrong early.</div>
+  </div>
+
+  <div class="callout">
+    <strong>Recommendation:</strong> Run a <strong>Big Picture session</strong> first across all 7 domains with mixed stakeholders (operations, maintenance, engineering). Then run <strong>Process Modelling</strong> sessions on P1 domains in order. The SCADA ACL boundary needs a dedicated technical session — the OEM protocol translation is non-trivial.
+  </div>
+
+  <div class="es-grid">
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <div class="es-icon">🌀</div>
+        <div class="es-name">Turbine Status &amp; Telemetry</div>
+        <div class="es-priority p1">🔴 Storm First</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">The upstream dependency for everything. If the telemetry model is wrong — event names, data shapes, state transitions — all downstream domains inherit the error. The operational state machine (Running / Curtailed / Fault / Maintenance / Offline) is deeply contested between operations and engineering teams. Surface this conflict early.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed Events</div>
+        <div class="es-events">
+          <div class="es-event">Turbine Started</div>
+          <div class="es-event">Turbine Stopped (Planned)</div>
+          <div class="es-event">Turbine Tripped (Fault)</div>
+          <div class="es-event">Curtailment Activated</div>
+          <div class="es-event">Sensor Reading Received</div>
+          <div class="es-event">Performance Threshold Breached</div>
+        </div>
+        <div class="es-hotspots">
+          <div class="detail-label" style="margin:10px 0 6px">Expected Hotspots</div>
+          <div class="es-hotspot">⚡ Who decides when a turbine is "healthy enough" to restart after a fault?</div>
+          <div class="es-hotspot">⚡ Curtailment — grid operator command vs. weather-driven vs. maintenance hold?</div>
+          <div class="es-hotspot">⚡ Is "Turbine Stopped" one event or three? (emergency stop, planned stop, fault trip)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <div class="es-icon">⚡</div>
+        <div class="es-name">Fault Detection &amp; Diagnostics</div>
+        <div class="es-priority p1">🔴 Storm First</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Fault logic is the deepest tribal knowledge in wind operations. Engineers have mental models for which sensor combinations indicate a gearbox bearing failure vs. a sensor fault vs. an electrical issue. This knowledge is almost never written down. An Event Storm is often the first time it gets externalised.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed Events</div>
+        <div class="es-events">
+          <div class="es-event">Fault Code Received from SCADA</div>
+          <div class="es-event">Fault Classified (severity, component)</div>
+          <div class="es-event">Vibration Anomaly Detected</div>
+          <div class="es-event">Bearing Temperature Anomaly</div>
+          <div class="es-event">Root Cause Identified</div>
+          <div class="es-event">Fault Cleared</div>
+        </div>
+        <div class="es-hotspots">
+          <div class="detail-label" style="margin:10px 0 6px">Expected Hotspots</div>
+          <div class="es-hotspot">⚡ How do we distinguish a sensor fault from a real mechanical fault?</div>
+          <div class="es-hotspot">⚡ OEM fault codes mean different things across Siemens, Vestas, GE — who owns the translation?</div>
+          <div class="es-hotspot">⚡ At what point does an anomaly become a fault? Is there a confidence threshold?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <div class="es-icon">🔧</div>
+        <div class="es-name">Maintenance Planning &amp; Execution</div>
+        <div class="es-priority p1">🔴 Storm First</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Safety-critical domain. Turbines require specific lockout-tagout (LOTO) procedures before any work begins. The interaction between maintenance state and turbine operational state must be explicitly modelled — getting this wrong has safety consequences, not just software consequences.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed Events</div>
+        <div class="es-events">
+          <div class="es-event">Work Order Created</div>
+          <div class="es-event">Safety Permit Issued</div>
+          <div class="es-event">Turbine Locked Out (LOTO)</div>
+          <div class="es-event">Maintenance Started</div>
+          <div class="es-event">Component Replaced</div>
+          <div class="es-event">Turbine Returned to Service</div>
+        </div>
+        <div class="es-hotspots">
+          <div class="detail-label" style="margin:10px 0 6px">Expected Hotspots</div>
+          <div class="es-hotspot">⚡ Who has authority to release a turbine back to service after maintenance?</div>
+          <div class="es-hotspot">⚡ Preventive vs. corrective vs. predictive maintenance — are these separate flows or one?</div>
+          <div class="es-hotspot">⚡ Weather window constraints — maintenance can only happen in safe wind speeds. Who enforces this?</div>
+          <div class="es-hotspot">⚡ What happens to a scheduled PM when a corrective fault arrives on the same turbine?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <div class="es-icon">🔔</div>
+        <div class="es-name">Alerting &amp; Incident Mgmt</div>
+        <div class="es-priority p2">🟡 Storm Second</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Escalation paths in wind operations are often poorly documented — on-call rotas, overnight protocols, and cross-site escalation rules live in people's heads. This session surfaces organisational process gaps that no requirements doc would find.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed Events</div>
+        <div class="es-events">
+          <div class="es-event">Alert Raised</div>
+          <div class="es-event">Alert Acknowledged</div>
+          <div class="es-event">Incident Escalated to On-Call</div>
+          <div class="es-event">SLA Breached</div>
+          <div class="es-event">Incident Resolved</div>
+        </div>
+        <div class="es-hotspots">
+          <div class="detail-label" style="margin:10px 0 6px">Expected Hotspots</div>
+          <div class="es-hotspot">⚡ At night / weekends — who gets the P1 call and what can they actually do remotely?</div>
+          <div class="es-hotspot">⚡ Alert storm suppression — a grid fault can trigger 50 alerts at once. How do we deduplicate?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <div class="es-icon">🏭</div>
+        <div class="es-name">Asset &amp; Component Registry</div>
+        <div class="es-priority p2">🟡 Storm Second</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Relatively stable reference data, but the component history model (what was installed when, by whom, for how long) is often surprisingly complex — especially when blades are moved between turbines or refurbished components are reused.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed Events</div>
+        <div class="es-events">
+          <div class="es-event">Turbine Commissioned</div>
+          <div class="es-event">Component Installed</div>
+          <div class="es-event">Component Transferred to Another Turbine</div>
+          <div class="es-event">Warranty Expiring (30-day warning)</div>
+          <div class="es-event">Inspection Due</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <div class="es-icon">🌤️</div>
+        <div class="es-name">Environmental &amp; Weather</div>
+        <div class="es-priority p3">🟢 Storm Later</div>
+      </div>
+      <div class="es-body">
+        <div class="es-reason">Mostly driven by external data feeds. The interesting design questions are around the OperatingEnvelope — the domain concept of "conditions safe enough for this turbine type in this terrain." Storm later once the core operational model is stable.</div>
+        <div class="detail-label" style="margin-bottom:8px">Seed Events</div>
+        <div class="es-events">
+          <div class="es-event">Storm Warning Issued</div>
+          <div class="es-event">Icing Condition Detected</div>
+          <div class="es-event">Safe Operating Window Opened</div>
+          <div class="es-event">Wind Speed Cut-Out Exceeded</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div style="height:48px"></div>
+
+<script>
+  function showTab(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    window.scrollTo({ top: document.querySelector('.tabs').offsetTop - 10, behavior: 'smooth' });
+  }
+
+  function toggleCard(card) {
+    card.classList.toggle('open');
+  }
+</script>
+</body>
+</html>

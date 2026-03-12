@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bounded Contexts — Turbine Status &amp; Telemetry</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:   #f2ede4;
+    --cream:   #ede8de;
+    --linen:   #e6e0d4;
+    --rule:    #d4cdc0;
+    --ink:     #1c1a16;
+    --ink2:    #5c5748;
+    --ink3:    #9c9588;
+    --ink4:    #c4bdb0;
+
+    /* sticky note colours */
+    --ev:      #f59e0b;   /* events — orange */
+    --ev-sh:   #d4830a;
+    --cmd:     #3b82f6;   /* commands — blue */
+    --cmd-bg:  #e8f0fe;
+    --act:     #fde047;   /* actors — yellow */
+    --act-sh:  #c8a800;
+    --pol:     #c084fc;   /* policies — lilac */
+    --pol-bg:  #f5eeff;
+    --rm:      #4ade80;   /* read models — mint */
+    --rm-bg:   #edfff4;
+    --ext:     #94a3b8;   /* externals — slate */
+    --ext-bg:  #f1f5f9;
+    --agg:     #f9a8d4;   /* aggregates — pink */
+    --agg-bg:  #fff0f8;
+    --hot:     #f87171;   /* hotspots — red */
+    --hot-bg:  #fff5f5;
+    --pi:      #c84b9e;   /* pi — raspberry */
+    --pi-bg:   #fceeff;
+
+    /* bounded context accent colours */
+    --bc1: #1d4ed8;   /* Turbine Registry — deep blue */
+    --bc2: #0f766e;   /* Telemetry Ingestion — teal */
+    --bc3: #b45309;   /* Operational State — amber */
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: #2a2520;
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── HEADER ── */
+  .hdr {
+    background: #1a1510;
+    border-bottom: 1px solid #3a3028;
+    padding: 14px 36px;
+    display: flex; align-items: center;
+    justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    position: sticky; top: 0; z-index: 200;
+  }
+
+  .hdr-left {
+    display: flex; align-items: center; gap: 12px;
+  }
+
+  .hdr-icon {
+    width: 32px; height: 32px; border-radius: 6px;
+    background: rgba(245,158,11,0.15);
+    border: 1px solid rgba(245,158,11,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .hdr-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; color: #c0a870; letter-spacing: 0.1em;
+  }
+
+  .hdr-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: #5a5040;
+    letter-spacing: 0.12em; text-transform: uppercase; margin-top: 1px;
+  }
+
+  .legend {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+  }
+
+  .li {
+    display: flex; align-items: center; gap: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: #6a6050; white-space: nowrap;
+  }
+
+  .lsw {
+    width: 16px; height: 12px; border-radius: 2px;
+    box-shadow: 1px 1px 3px rgba(0,0,0,0.25);
+    flex-shrink: 0;
+  }
+
+  /* ── CANVAS WRAPPER ── */
+  .canvas-wrap {
+    overflow-x: auto;
+    padding: 28px 32px 40px;
+    min-height: calc(100vh - 56px);
+  }
+
+  /* ── WALL (the big canvas) ── */
+  .wall {
+    min-width: 1560px;
+    background: var(--paper);
+    border-radius: 4px;
+    box-shadow:
+      0 2px 0 rgba(0,0,0,0.15),
+      0 6px 32px rgba(0,0,0,0.4),
+      inset 0 0 0 1px rgba(255,255,255,0.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* paper texture lines */
+  .wall::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: repeating-linear-gradient(
+      transparent, transparent 27px,
+      rgba(180,165,140,0.18) 27px, rgba(180,165,140,0.18) 28px
+    );
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── WALL TITLE BAR ── */
+  .wall-title {
+    padding: 14px 28px 10px;
+    border-bottom: 2px solid var(--rule);
+    display: flex; align-items: center;
+    justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    background: var(--cream);
+    position: relative; z-index: 2;
+  }
+
+  .wt-main {
+    font-family: 'Caveat', cursive;
+    font-size: 24px; font-weight: 700;
+    color: var(--ink);
+  }
+
+  .wt-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--ink3);
+    letter-spacing: 0.12em; text-transform: uppercase; margin-top: 2px;
+  }
+
+  .wt-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .wt-badge {
+    padding: 3px 10px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    border: 1px solid;
+  }
+
+  /* ── THREE BOUNDED CONTEXT COLUMNS ── */
+  .bc-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    position: relative; z-index: 1;
+  }
+
+  /* connector between columns */
+  .bc-row::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 33.33%; right: 33.33%;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── BOUNDED CONTEXT ZONE ── */
+  .bc {
+    padding: 0;
+    border-right: 2px dashed var(--rule);
+    position: relative;
+  }
+
+  .bc:last-child { border-right: none; }
+
+  /* coloured top accent */
+  .bc-header {
+    padding: 12px 18px 10px;
+    border-bottom: 1px solid var(--rule);
+    display: flex; align-items: flex-start; gap: 10px;
+    position: sticky; top: 55px; z-index: 10;
+  }
+
+  .bc-header.bc1 { background: rgba(29,78,216,0.07); border-top: 4px solid var(--bc1); }
+  .bc-header.bc2 { background: rgba(15,118,110,0.07); border-top: 4px solid var(--bc2); }
+  .bc-header.bc3 { background: rgba(180,83,9,0.07);   border-top: 4px solid var(--bc3); }
+
+  .bc-icon { font-size: 26px; flex-shrink: 0; margin-top: 2px; }
+
+  .bc-name {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 17px; font-weight: 700;
+    letter-spacing: -0.01em; line-height: 1.1;
+    color: var(--ink);
+  }
+
+  .bc-name.bc1 { color: var(--bc1); }
+  .bc-name.bc2 { color: var(--bc2); }
+  .bc-name.bc3 { color: var(--bc3); }
+
+  .bc-tagline {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--ink3);
+    margin-top: 3px; line-height: 1.5;
+  }
+
+  .bc-agg-row {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+  }
+
+  .bc-agg {
+    padding: 2px 9px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 500;
+    background: var(--agg-bg);
+    border: 1px solid var(--agg);
+    color: #831843;
+  }
+
+  /* ── SWIM LANES per context ── */
+  .lanes { padding: 0; }
+
+  .lane {
+    display: flex; align-items: flex-start; gap: 0;
+    border-bottom: 1px solid var(--rule);
+    min-height: 100px;
+  }
+
+  .lane:last-child { border-bottom: none; }
+
+  .lane-lbl {
+    width: 72px; flex-shrink: 0;
+    padding: 12px 8px 12px 12px;
+    border-right: 1px solid var(--rule);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px; font-weight: 600;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ink4); align-self: stretch;
+    display: flex; align-items: center; justify-content: flex-end;
+    text-align: right;
+    background: rgba(255,255,255,0.3);
+  }
+
+  .lane-body {
+    flex: 1; padding: 10px 10px 12px 12px;
+    display: flex; align-items: flex-start;
+    flex-wrap: wrap; gap: 8px;
+    background: transparent;
+  }
+
+  /* ── STICKIES ── */
+  .s {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 8px 5px;
+    width: 82px; min-height: 66px;
+    border-radius: 2px;
+    font-family: 'Caveat', cursive;
+    font-size: 12.5px; font-weight: 600;
+    line-height: 1.3; cursor: pointer;
+    position: relative; flex-shrink: 0;
+    word-break: break-word;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+
+  /* Varied rotations for hand-placed feel */
+  .s:nth-child(5n)   { transform: rotate(-1.8deg); }
+  .s:nth-child(5n+1) { transform: rotate(1.3deg); }
+  .s:nth-child(5n+2) { transform: rotate(-0.7deg); }
+  .s:nth-child(5n+3) { transform: rotate(1.9deg); }
+  .s:nth-child(5n+4) { transform: rotate(-1.1deg); }
+
+  .s:hover {
+    transform: translateY(-8px) rotate(0deg) scale(1.1) !important;
+    box-shadow: 3px 14px 32px rgba(0,0,0,0.22) !important;
+    z-index: 100;
+  }
+
+  /* sticky shadow fold effect */
+  .s::after {
+    content: '';
+    position: absolute;
+    bottom: 0; right: 0;
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+  }
+
+  /* Event */
+  .s.ev {
+    background: linear-gradient(160deg, #fbbf24, #f59e0b);
+    color: #3d1f00;
+    box-shadow: 2px 3px 0 var(--ev-sh), 2px 3px 8px rgba(0,0,0,0.18);
+  }
+
+  /* Command */
+  .s.cmd {
+    background: var(--cmd-bg);
+    border: 1.5px solid var(--cmd);
+    color: #1e3a8a;
+    box-shadow: 2px 3px 0 #2563eb80, 2px 3px 8px rgba(0,0,0,0.12);
+  }
+
+  /* Actor */
+  .s.act {
+    background: linear-gradient(160deg, #fef08a, #fde047);
+    color: #3d3000;
+    box-shadow: 2px 3px 0 var(--act-sh), 2px 3px 8px rgba(0,0,0,0.15);
+  }
+
+  /* Policy */
+  .s.pol {
+    background: var(--pol-bg);
+    border: 1.5px solid var(--pol);
+    color: #5b21b6;
+    box-shadow: 2px 3px 0 #a855f780, 2px 3px 8px rgba(0,0,0,0.1);
+  }
+
+  /* Read Model */
+  .s.rm {
+    background: var(--rm-bg);
+    border: 1.5px solid var(--rm);
+    color: #14532d;
+    box-shadow: 2px 3px 0 #16a34a80, 2px 3px 8px rgba(0,0,0,0.1);
+  }
+
+  /* External */
+  .s.ext {
+    background: var(--ext-bg);
+    border: 1.5px solid var(--ext);
+    color: #1e293b;
+    box-shadow: 2px 3px 0 #64748b80, 2px 3px 8px rgba(0,0,0,0.1);
+  }
+
+  /* Pi */
+  .s.pi {
+    background: var(--pi-bg);
+    border: 1.5px solid var(--pi);
+    color: #7c1566;
+    box-shadow: 2px 3px 0 #c84b9e80, 2px 3px 8px rgba(0,0,0,0.1);
+  }
+
+  /* Hotspot */
+  .s.hot {
+    background: var(--hot-bg);
+    border: 2px dashed var(--hot);
+    color: #991b1b;
+    box-shadow: 2px 3px 8px rgba(0,0,0,0.1);
+  }
+
+  /* tooltip */
+  .tip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 10px); left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink); color: #e8e0d0;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; font-weight: 400;
+    padding: 10px 13px; border-radius: 5px;
+    width: 220px; z-index: 300;
+    line-height: 1.65; pointer-events: none;
+    white-space: normal;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+
+  .tip::after {
+    content: ''; position: absolute;
+    top: 100%; left: 50%; transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: var(--ink);
+  }
+
+  .s:hover .tip { display: block; }
+
+  /* ── FLOW ARROWS ── */
+  .flow {
+    display: flex; align-items: center; gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .arr {
+    font-size: 14px; color: var(--ink4);
+    flex-shrink: 0; margin-bottom: 0;
+  }
+
+  /* ── CROSS-CONTEXT EVENT BUS ── */
+  .event-bus {
+    background: var(--cream);
+    border-top: 2px solid var(--rule);
+    border-bottom: 2px solid var(--rule);
+    padding: 14px 28px;
+    position: relative; z-index: 2;
+  }
+
+  .bus-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--ink3);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .bus-title::after {
+    content: '';
+    flex: 1; height: 1px; background: var(--rule);
+  }
+
+  .bus-flows {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  }
+
+  .bus-flow {
+    display: flex; align-items: center; gap: 0;
+    flex-shrink: 0;
+  }
+
+  .bus-node {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 3px;
+  }
+
+  .bus-sticky {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 6px 5px;
+    width: 76px; min-height: 54px;
+    border-radius: 2px;
+    font-family: 'Caveat', cursive;
+    font-size: 11.5px; font-weight: 700;
+    line-height: 1.25; flex-shrink: 0;
+    box-shadow: 1px 2px 5px rgba(0,0,0,0.14);
+  }
+
+  .bus-sticky.ev  { background: linear-gradient(160deg,#fbbf24,#f59e0b); color:#3d1f00; }
+  .bus-sticky.pol { background:var(--pol-bg); border:1.5px solid var(--pol); color:#5b21b6; }
+  .bus-sticky.cmd { background:var(--cmd-bg); border:1.5px solid var(--cmd); color:#1e3a8a; }
+
+  .bus-ctx {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px; color: var(--ink3);
+    letter-spacing: 0.06em; text-transform: uppercase;
+    max-width: 76px; text-align: center;
+  }
+
+  .bus-arrow {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 0 8px; align-self: flex-start; margin-top: 10px;
+  }
+
+  .bus-lbl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px; color: var(--pol);
+    font-weight: 600; letter-spacing: 0.06em;
+    white-space: nowrap; margin-bottom: 2px;
+  }
+
+  .bus-arr { font-size: 16px; color: var(--ink4); }
+
+  .bus-sep {
+    width: 1px; height: 48px; background: var(--rule);
+    margin: 0 12px; align-self: center;
+    flex-shrink: 0;
+  }
+
+  /* ── BOTTOM SUMMARY ── */
+  .wall-footer {
+    padding: 12px 28px;
+    background: var(--linen);
+    border-top: 2px solid var(--rule);
+    display: flex; gap: 20px; flex-wrap: wrap;
+    align-items: center;
+    position: relative; z-index: 2;
+  }
+
+  .wf-stat {
+    display: flex; align-items: center; gap: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+  }
+
+  .wf-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .wf-num { font-weight: 700; color: var(--ink); }
+  .wf-lbl { color: var(--ink3); }
+
+  @media (max-width: 900px) {
+    .canvas-wrap { padding: 12px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-icon">🌀</div>
+    <div>
+      <div class="hdr-title">Turbine Status &amp; Telemetry — Bounded Context Illustration</div>
+      <div class="hdr-sub">Session 1 · All 3 Contexts · All Sticky Types · Scroll right for full wall</div>
+    </div>
+  </div>
+  <div class="legend">
+    <div class="li"><div class="lsw" style="background:linear-gradient(135deg,#fbbf24,#f59e0b)"></div>Event</div>
+    <div class="li"><div class="lsw" style="background:var(--cmd-bg);border:1px solid var(--cmd)"></div>Command</div>
+    <div class="li"><div class="lsw" style="background:linear-gradient(135deg,#fef08a,#fde047)"></div>Actor</div>
+    <div class="li"><div class="lsw" style="background:var(--pol-bg);border:1px solid var(--pol)"></div>Policy</div>
+    <div class="li"><div class="lsw" style="background:var(--rm-bg);border:1px solid var(--rm)"></div>Read Model</div>
+    <div class="li"><div class="lsw" style="background:var(--ext-bg);border:1px solid var(--ext)"></div>External</div>
+    <div class="li"><div class="lsw" style="background:var(--agg-bg);border:1px solid var(--agg)"></div>Aggregate</div>
+    <div class="li"><div class="lsw" style="background:var(--pi-bg);border:1px solid var(--pi)"></div>🍓 Pi</div>
+    <div class="li"><div class="lsw" style="background:var(--hot-bg);border:1px dashed var(--hot)"></div>Hotspot</div>
+  </div>
+</div>
+
+<!-- CANVAS -->
+<div class="canvas-wrap">
+<div class="wall">
+
+  <!-- WALL TITLE -->
+  <div class="wall-title">
+    <div>
+      <div class="wt-main">Turbine Status &amp; Telemetry — Bounded Context Wall</div>
+      <div class="wt-sub">Big Picture Event Storm · Session 1 · Wind Turbine Digital Twin · Raspberry Pi Stack</div>
+    </div>
+    <div class="wt-badges">
+      <span class="wt-badge" style="color:var(--bc1);border-color:rgba(29,78,216,0.3);background:rgba(29,78,216,0.06)">📦 Turbine Registry</span>
+      <span class="wt-badge" style="color:var(--bc2);border-color:rgba(15,118,110,0.3);background:rgba(15,118,110,0.06)">📡 Telemetry Ingestion</span>
+      <span class="wt-badge" style="color:var(--bc3);border-color:rgba(180,83,9,0.3);background:rgba(180,83,9,0.06)">⚙️ Operational State Mgmt</span>
+    </div>
+  </div>
+
+  <!-- THREE BOUNDED CONTEXT COLUMNS -->
+  <div class="bc-row">
+
+    <!-- ═══════════════════════════════════════
+         BC 1: TURBINE REGISTRY
+         ═══════════════════════════════════════ -->
+    <div class="bc">
+
+      <div class="bc-header bc1">
+        <div class="bc-icon">📦</div>
+        <div>
+          <div class="bc-name bc1">Turbine Registry</div>
+          <div class="bc-tagline">Owns turbine identity, commissioning,<br>Pi node pairing &amp; farm assignment.</div>
+          <div class="bc-agg-row">
+            <span class="bc-agg">⬡ Turbine</span>
+            <span class="bc-agg">⬡ WindFarm</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lanes">
+
+        <!-- Actors -->
+        <div class="lane">
+          <div class="lane-lbl">Actors</div>
+          <div class="lane-body">
+            <div class="s act">
+              👤 Admin
+              <div class="tip">Platform administrator. Commissions turbines and registers Pi nodes. One-time setup actor.</div>
+            </div>
+            <div class="s act">
+              👷 Field Tech
+              <div class="tip">On-site technician who physically installs the Raspberry Pi and pairs it with a turbine record.</div>
+            </div>
+            <div class="s act">
+              🏭 Asset Mgr
+              <div class="tip">Manages the wind farm portfolio. Assigns turbines to farms. Approves decommissioning.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Externals -->
+        <div class="lane">
+          <div class="lane-lbl">External</div>
+          <div class="lane-body">
+            <div class="s pi">
+              🍓 Pi Node (MAC + MQTT ID)
+              <div class="tip">Raspberry Pi device identity. MAC address and MQTT client ID registered here. Pi starts publishing heartbeat after pairing confirmed.</div>
+            </div>
+            <div class="s ext">
+              🏭 OEM Turbine Spec API
+              <div class="tip">Manufacturer API that provides turbine model specs — rated power, cut-in/out wind speeds, sensor calibration data. ACL translates into domain model.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Commands -->
+        <div class="lane">
+          <div class="lane-lbl">Commands</div>
+          <div class="lane-body">
+            <div class="flow">
+              <div class="s cmd">
+                Commission Turbine
+                <div class="tip">Admin registers a new turbine. Assigns TurbineId, records location, model, rated power. No Pi linked yet.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Register Pi Node
+                <div class="tip">Field Tech pairs a specific Pi (MAC + MQTT ID) to the turbine record. Pi then authorised to publish telemetry.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Assign to Farm
+                <div class="tip">Asset Manager groups turbine under a wind farm record for aggregated reporting and bulk commands.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Decommission Turbine
+                <div class="tip">Retires a turbine from active inventory. Archives telemetry history. Removes Pi pairing.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Events -->
+        <div class="lane" style="min-height:130px">
+          <div class="lane-lbl">Events</div>
+          <div class="lane-body">
+            <div class="s ev">
+              Turbine Commissioned
+              <div class="tip">TurbineId created. Status: Unregistered. Downstream contexts now recognise this turbine ID.</div>
+            </div>
+            <div class="s ev">
+              Pi Node Registered
+              <div class="tip">Pi paired to turbine. MQTT client authorised. Heartbeat expected within 30s.</div>
+            </div>
+            <div class="s ev">
+              Turbine Assigned to Farm
+              <div class="tip">Turbine now part of a WindFarm aggregate. Farm-level KPIs include this turbine.</div>
+            </div>
+            <div class="s ev">
+              Turbine Decommissioned
+              <div class="tip">Retired. Telemetry archived. Pi de-authorised from MQTT broker.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Policies -->
+        <div class="lane">
+          <div class="lane-lbl">Policies</div>
+          <div class="lane-body">
+            <div class="s pol">
+              When Pi Registered → Notify Telemetry
+              <div class="tip">Cross-context: fires into Telemetry Ingestion to open the MQTT subscription for this TurbineId. No manual step.</div>
+            </div>
+            <div class="s pol">
+              When Decommissioned → Archive Telemetry
+              <div class="tip">Triggers cold-storage archival job in Telemetry Ingestion. GDPR / audit retention applied.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Read Models -->
+        <div class="lane">
+          <div class="lane-lbl">Read Models</div>
+          <div class="lane-body">
+            <div class="s rm">
+              Turbine Inventory
+              <div class="tip">Full list of all registered turbines. Status, Pi pairing, farm assignment, model, rated power. Used by Admin and Asset Manager.</div>
+            </div>
+            <div class="s rm">
+              Farm Overview
+              <div class="tip">Per-farm aggregated view: turbine count, total rated capacity, commissioning dates. Used by Asset Manager.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hotspot -->
+        <div class="lane">
+          <div class="lane-lbl" style="color:#dc2626">Hotspot</div>
+          <div class="lane-body">
+            <div class="s hot">
+              ⚡ Pi MAC stolen / replaced?
+              <div class="tip">What if a Pi is replaced in the field (hardware failure)? Is the new Pi automatically trusted? Who re-registers it? Security concern for a training setup.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /bc1 -->
+
+    <!-- ═══════════════════════════════════════
+         BC 2: TELEMETRY INGESTION
+         ═══════════════════════════════════════ -->
+    <div class="bc">
+
+      <div class="bc-header bc2">
+        <div class="bc-icon">📡</div>
+        <div>
+          <div class="bc-name bc2">Telemetry Ingestion</div>
+          <div class="bc-tagline">High-throughput Pi MQTT pipeline.<br>Validates, stores, thresholds &amp; watchdogs.</div>
+          <div class="bc-agg-row">
+            <span class="bc-agg">⬡ TelemetryReading</span>
+            <span class="bc-agg">⬡ PiNodeConnection</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lanes">
+
+        <!-- Actors -->
+        <div class="lane">
+          <div class="lane-lbl">Actors</div>
+          <div class="lane-body">
+            <div class="s pi">
+              🍓 Pi Node (MQTT pub)
+              <div class="tip">Primary actor. Publishes turbine/{id}/telemetry every 5s. turbine/{id}/heartbeat every 30s. turbine/{id}/fault on GPIO trip.</div>
+            </div>
+            <div class="s act">
+              🤖 System (Auto)
+              <div class="tip">Threshold rule engine. Evaluates every incoming reading. Fires policies. Runs watchdog timer for Pi offline detection.</div>
+            </div>
+            <div class="s act">
+              🖥️ Control Room Op
+              <div class="tip">Monitors the Live Sensor Feed read model. Does not issue commands in this context — read-only consumer.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Externals -->
+        <div class="lane">
+          <div class="lane-lbl">External</div>
+          <div class="lane-body">
+            <div class="s ext">
+              📨 MQTT Broker (Mosquitto / HiveMQ)
+              <div class="tip">Message broker receiving all Pi publishes. Topics: turbine/{id}/telemetry, /heartbeat, /fault. TLS + JWT auth. All BC2 consumers subscribe here.</div>
+            </div>
+            <div class="s pi">
+              🍓 Pi SQLite Buffer
+              <div class="tip">Local offline buffer on Pi. Stores readings when WiFi is lost. Replays with original timestamps on reconnect. Max 1-hour window (hotspot resolution).</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Commands -->
+        <div class="lane">
+          <div class="lane-lbl">Commands</div>
+          <div class="lane-body">
+            <div class="flow">
+              <div class="s cmd">
+                Ingest Sensor Reading
+                <div class="tip">System processes incoming MQTT message. Validates bounds (RPM 0–200, vibration 0–20g, temp -40–150°C). Rejects physically impossible values.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Activate Monitoring
+                <div class="tip">Triggered by Pi Node Registered event (cross-context). Opens MQTT subscription for this TurbineId. Starts watchdog timer.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Suspend Watchdog
+                <div class="tip">Fired when Turbine Locked Out (cross-context from Operational State). Pauses offline detection during maintenance to prevent false alerts.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Archive Readings
+                <div class="tip">Moves readings for a decommissioned turbine to cold storage. Triggered by policy from Turbine Registry.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Events -->
+        <div class="lane" style="min-height:175px">
+          <div class="lane-lbl">Events</div>
+          <div class="lane-body">
+            <div class="s ev">
+              First Heartbeat Received
+              <div class="tip">Pi published its first MQTT ping after registration. Live connectivity confirmed. Monitoring now active.</div>
+            </div>
+            <div class="s ev">
+              Sensor Reading Received
+              <div class="tip">One validated telemetry data point stored. Immutable. Contains: turbineId, timestamp, rpm, vibrationRMS, bearingTempC, windSpeedMs, powerKw.</div>
+            </div>
+            <div class="s ev">
+              Threshold Breached
+              <div class="tip">A reading exceeded a hard limit (e.g. bearing temp > 85°C, vibration > 4.5g). Immediately fires alert policy. Sent to Fault Detection context.</div>
+            </div>
+            <div class="s ev">
+              Turbine Went Offline
+              <div class="tip">No Pi heartbeat for 90+ seconds. Watchdog fired. Alert raised. Operational State context notified.</div>
+            </div>
+            <div class="s ev">
+              Turbine Back Online
+              <div class="tip">Pi heartbeat resumed. Buffered readings from SQLite replay with original timestamps.</div>
+            </div>
+            <div class="s ev">
+              Readings Archived
+              <div class="tip">Cold-storage archival complete for decommissioned turbine. GDPR retention applied.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Policies -->
+        <div class="lane">
+          <div class="lane-lbl">Policies</div>
+          <div class="lane-body">
+            <div class="s pol">
+              When Threshold Breached → Raise Alert
+              <div class="tip">Cross-context: publishes AlertRaised to Alerting domain with severity, device, zone, and triggering reading snapshot. Automated, no human needed.</div>
+            </div>
+            <div class="s pol">
+              When Offline &gt;90s → Escalate
+              <div class="tip">Watchdog fires after 90s silence. Raises Offline alert. If still offline after 15min, escalates to Incident Management.</div>
+            </div>
+            <div class="s pol">
+              When Back Online → Replay Buffer
+              <div class="tip">Pi SQLite buffer replayed in timestamp order. Stale threshold alerts (readings &gt;30min old) suppressed to prevent false alarms from historical data.</div>
+            </div>
+            <div class="s pol">
+              When Locked Out → Suspend Watchdog
+              <div class="tip">Receives cross-context signal from Operational State. Pauses the 90s watchdog for the locked turbine. Prevents maintenance-window false alerts.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Read Models -->
+        <div class="lane">
+          <div class="lane-lbl">Read Models</div>
+          <div class="lane-body">
+            <div class="s rm">
+              Live Sensor Feed
+              <div class="tip">Single-turbine time-series. Last 30 min. RPM, vibration, bearing temps, wind speed, power. Used by Control Room Operator for live monitoring.</div>
+            </div>
+            <div class="s rm">
+              Offline Turbines Report
+              <div class="tip">All currently offline turbines with duration, last-seen timestamp, and SLA status. Used by Operations Manager to drive field dispatch decisions.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hotspots -->
+        <div class="lane">
+          <div class="lane-lbl" style="color:#dc2626">Hotspots</div>
+          <div class="lane-body">
+            <div class="s hot">
+              ⚡ Buffer or drop on WiFi loss?
+              <div class="tip">Pi SQLite buffer vs. drop. Stale data replay risk vs. data loss. Resolution: 1-hour buffer window, suppress alerts for readings older than 30min.</div>
+            </div>
+            <div class="s hot">
+              ⚡ RPM=0: stopped or sensor fault?
+              <div class="tip">Hall-effect sensor can freeze in cold weather. 5-reading debounce on Pi before publishing TurbineTripped. Cross-check: vibration &gt;0.2g while RPM=0 = sensor fault suspected.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /bc2 -->
+
+    <!-- ═══════════════════════════════════════
+         BC 3: OPERATIONAL STATE MANAGEMENT
+         ═══════════════════════════════════════ -->
+    <div class="bc">
+
+      <div class="bc-header bc3">
+        <div class="bc-icon">⚙️</div>
+        <div>
+          <div class="bc-name bc3">Operational State Mgmt</div>
+          <div class="bc-tagline">Owns the turbine state machine.<br>Enforces LOTO safety constraint.</div>
+          <div class="bc-agg-row">
+            <span class="bc-agg">⬡ OperationalState</span>
+            <span class="bc-agg">⬡ Turbine (state)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lanes">
+
+        <!-- Actors -->
+        <div class="lane">
+          <div class="lane-lbl">Actors</div>
+          <div class="lane-body">
+            <div class="s act">
+              🖥️ Control Room Op
+              <div class="tip">Issues Start/Stop commands and manual curtailment. Acknowledges faults. Primary human actor during normal operation.</div>
+            </div>
+            <div class="s act">
+              🛠️ Maint. Planner
+              <div class="tip">Issues Lockout command before maintenance begins. Schedules planned stops. Cannot issue Return to Service.</div>
+            </div>
+            <div class="s act">
+              🦺 Safety Officer
+              <div class="tip">ONLY actor who can issue Return to Service. Cannot be bypassed. Highest-authority role in this context.</div>
+            </div>
+            <div class="s act">
+              🤖 System (Auto)
+              <div class="tip">Issues automated Start commands when safe-wind-window opens. Issues Stop commands on wind cut-out or fault trip. No human needed for these paths.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Externals -->
+        <div class="lane">
+          <div class="lane-lbl">External</div>
+          <div class="lane-body">
+            <div class="s pi">
+              🍓 Pi GPIO Relay (LOTO)
+              <div class="tip">GPIO Pin 17 on Pi physically controls the turbine safety relay. LOCKED = blade rotation mechanically prevented. System must confirm Pi GPIO state before allowing state transitions.</div>
+            </div>
+            <div class="s ext">
+              🌤️ Weather Context (events)
+              <div class="tip">Receives WindSpeedLimitExceeded and StormWarningReceived events from Weather domain. Triggers automated stop policy.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Commands -->
+        <div class="lane">
+          <div class="lane-lbl">Commands</div>
+          <div class="lane-body">
+            <div class="flow">
+              <div class="s cmd">
+                Start Turbine
+                <div class="tip">Operator or System. Initiates startup sequence. Only accepted when current state = STANDBY. Pi re-enables GPIO relay.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Stop Turbine (Planned)
+                <div class="tip">Operator or Planner. Graceful shutdown. Blades feather, rotor slows, brake applied. State → STOPPED.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Activate Curtailment
+                <div class="tip">Operator or System. Limits output %. Cause must be specified: Grid | Noise | Environmental | Manual.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Lock Out Turbine (LOTO)
+                <div class="tip">Planner / Safety Officer. ONLY accepted when state = STOPPED (RPM=0 confirmed by 5 consecutive Pi readings). Pi GPIO relay switches to LOCKED.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Return to Service
+                <div class="tip">Safety Officer ONLY. Re-enables Pi GPIO relay. State → STARTING. Requires safety permit to be issued first.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+            <div class="flow">
+              <div class="s cmd">
+                Acknowledge Fault
+                <div class="tip">Operator. Confirms awareness of fault. Stops escalation clock. Does NOT clear fault or change turbine state.</div>
+              </div>
+              <div class="arr">→</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Events -->
+        <div class="lane" style="min-height:175px">
+          <div class="lane-lbl">Events</div>
+          <div class="lane-body">
+            <div class="s ev">
+              Turbine Starting
+              <div class="tip">Startup sequence initiated. RPM climbing. Transient state — Pi reports RPM at 1s interval during startup.</div>
+            </div>
+            <div class="s ev">
+              Turbine Running
+              <div class="tip">RPM stable at rated range. Power production active. Pi returns to 5s telemetry interval.</div>
+            </div>
+            <div class="s ev">
+              Curtailment Activated
+              <div class="tip">Output limited. Cause tagged: Grid / Noise / Environmental / Manual. State = CURTAILED.</div>
+            </div>
+            <div class="s ev">
+              Curtailment Lifted
+              <div class="tip">Full output restored. State returns to RUNNING. Cause of lift recorded.</div>
+            </div>
+            <div class="s ev">
+              Turbine Tripped
+              <div class="tip">Emergency stop from fault. Pi confirms RPM=0. State = FAULT. Fault Detection domain notified. Pi GPIO relay mirrors stop.</div>
+            </div>
+            <div class="s ev">
+              Turbine Stopped (Planned)
+              <div class="tip">Graceful stop complete. RPM=0 confirmed. State = STOPPED. Ready for LOTO if maintenance needed.</div>
+            </div>
+            <div class="s ev">
+              Turbine Locked Out
+              <div class="tip">Pi GPIO relay confirmed LOCKED. State = UNDER MAINTENANCE. Telemetry watchdog suspended. Alerts suppressed.</div>
+            </div>
+            <div class="s ev">
+              Returned to Service
+              <div class="tip">Safety Officer permit issued. Pi GPIO relay re-enabled. State → STARTING. Full monitoring restored.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Policies -->
+        <div class="lane">
+          <div class="lane-lbl">Policies</div>
+          <div class="lane-body">
+            <div class="s pol">
+              When P1 Fault → Trip Immediately
+              <div class="tip">Automatic emergency stop — no operator confirmation. Fires when fault severity = P1. Pi GPIO relay mirrors stop via MQTT command.</div>
+            </div>
+            <div class="s pol">
+              When Wind &gt; Cut-Out → Auto Stop
+              <div class="tip">Weather domain publishes WindSpeedLimitExceeded. This policy auto-issues Stop Turbine command. Overrides any running state including curtailment.</div>
+            </div>
+            <div class="s pol">
+              When Locked Out → Signal Telemetry
+              <div class="tip">Cross-context: fires SuspendWatchdog command into Telemetry Ingestion. Prevents false offline alerts during maintenance window.</div>
+            </div>
+            <div class="s pol">
+              When Returned → Restore Monitoring
+              <div class="tip">Cross-context: fires ResumeWatchdog command into Telemetry Ingestion when turbine returns to service.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Read Models -->
+        <div class="lane">
+          <div class="lane-lbl">Read Models</div>
+          <div class="lane-body">
+            <div class="s rm">
+              Turbine Status Dashboard
+              <div class="tip">Live fleet view. State colour-coded: Running=green, Fault=red, Curtailed=amber, Maintenance=blue, Offline=grey. Refreshes on every state-change event.</div>
+            </div>
+            <div class="s rm">
+              Availability Report
+              <div class="tip">Daily/weekly/monthly availability % per turbine. Downtime broken by cause: Fault / Curtailment / Maintenance / Offline. For Operations Manager.</div>
+            </div>
+            <div class="s rm">
+              State Audit Log
+              <div class="tip">Full timestamped history of every state transition, who issued the command, and which event caused it. Required for safety compliance and incident investigation.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hotspots -->
+        <div class="lane">
+          <div class="lane-lbl" style="color:#dc2626">Hotspots</div>
+          <div class="lane-body">
+            <div class="s hot">
+              ⚡ Who restarts after trip?
+              <div class="tip">P3=operator, P2=diagnostics engineer, P1=safety officer. Three conflicting answers emerged. Resolution: restart authority matrix by fault severity — needs formal sign-off.</div>
+            </div>
+            <div class="s hot">
+              ⚡ Curtailment trigger source?
+              <div class="tip">Grid cmd vs. weather policy vs. manual — same event or 3? Resolution: CurtailmentActivated(cause) with mandatory cause enum: Grid|Noise|Environmental|Manual.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /bc3 -->
+
+  </div><!-- /bc-row -->
+
+  <!-- ═══════════════════════════════════════
+       CROSS-CONTEXT EVENT BUS
+       ═══════════════════════════════════════ -->
+  <div class="event-bus">
+    <div class="bus-title">Cross-Context Event Bus — how the three bounded contexts connect</div>
+    <div class="bus-flows">
+
+      <!-- Flow 1: Pi Registered → Activate Monitoring -->
+      <div class="bus-flow">
+        <div class="bus-node">
+          <div class="bus-sticky ev">Pi Node Registered</div>
+          <div class="bus-ctx">Turbine Registry</div>
+        </div>
+        <div class="bus-arrow">
+          <div class="bus-lbl">policy triggers</div>
+          <div class="bus-arr">→</div>
+        </div>
+        <div class="bus-node">
+          <div class="bus-sticky cmd">Activate Monitoring</div>
+          <div class="bus-ctx">Telemetry Ingestion</div>
+        </div>
+      </div>
+
+      <div class="bus-sep"></div>
+
+      <!-- Flow 2: Threshold Breached → Raise Alert -->
+      <div class="bus-flow">
+        <div class="bus-node">
+          <div class="bus-sticky ev">Threshold Breached</div>
+          <div class="bus-ctx">Telemetry Ingestion</div>
+        </div>
+        <div class="bus-arrow">
+          <div class="bus-lbl">policy fires</div>
+          <div class="bus-arr">→</div>
+        </div>
+        <div class="bus-node">
+          <div class="bus-sticky ev" style="background:linear-gradient(135deg,#fca5a5,#f87171);color:#3d0000">Alert Raised ↗</div>
+          <div class="bus-ctx">Alerting Domain</div>
+        </div>
+      </div>
+
+      <div class="bus-sep"></div>
+
+      <!-- Flow 3: Turbine Locked Out → Suspend Watchdog -->
+      <div class="bus-flow">
+        <div class="bus-node">
+          <div class="bus-sticky ev">Turbine Locked Out</div>
+          <div class="bus-ctx">Operational State</div>
+        </div>
+        <div class="bus-arrow">
+          <div class="bus-lbl">policy signals</div>
+          <div class="bus-arr">→</div>
+        </div>
+        <div class="bus-node">
+          <div class="bus-sticky cmd">Suspend Watchdog</div>
+          <div class="bus-ctx">Telemetry Ingestion</div>
+        </div>
+      </div>
+
+      <div class="bus-sep"></div>
+
+      <!-- Flow 4: Turbine Tripped → Fault Detection -->
+      <div class="bus-flow">
+        <div class="bus-node">
+          <div class="bus-sticky ev">Turbine Tripped</div>
+          <div class="bus-ctx">Operational State</div>
+        </div>
+        <div class="bus-arrow">
+          <div class="bus-lbl">published to</div>
+          <div class="bus-arr">→</div>
+        </div>
+        <div class="bus-node">
+          <div class="bus-sticky ev" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#3d1f00">Fault Detected ↗</div>
+          <div class="bus-ctx">Fault Detection</div>
+        </div>
+      </div>
+
+      <div class="bus-sep"></div>
+
+      <!-- Flow 5: Wind Exceeded → Auto Stop -->
+      <div class="bus-flow">
+        <div class="bus-node">
+          <div class="bus-sticky ev" style="background:linear-gradient(135deg,#bfdbfe,#93c5fd);color:#1e3a8a">Wind Limit Exceeded ↗</div>
+          <div class="bus-ctx">Weather Context</div>
+        </div>
+        <div class="bus-arrow">
+          <div class="bus-lbl">policy auto-stops</div>
+          <div class="bus-arr">→</div>
+        </div>
+        <div class="bus-node">
+          <div class="bus-sticky cmd">Stop Turbine</div>
+          <div class="bus-ctx">Operational State</div>
+        </div>
+      </div>
+
+      <div class="bus-sep"></div>
+
+      <!-- Flow 6: Returned → Resume Monitoring -->
+      <div class="bus-flow">
+        <div class="bus-node">
+          <div class="bus-sticky ev">Returned to Service</div>
+          <div class="bus-ctx">Operational State</div>
+        </div>
+        <div class="bus-arrow">
+          <div class="bus-lbl">policy restores</div>
+          <div class="bus-arr">→</div>
+        </div>
+        <div class="bus-node">
+          <div class="bus-sticky cmd">Resume Watchdog</div>
+          <div class="bus-ctx">Telemetry Ingestion</div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /event-bus -->
+
+  <!-- FOOTER STATS -->
+  <div class="wall-footer">
+    <div style="font-family:'Caveat',cursive;font-size:18px;font-weight:700;color:var(--ink2);margin-right:16px">Session 1 — Total</div>
+    <div class="wf-stat"><div class="wf-dot" style="background:linear-gradient(135deg,#fbbf24,#f59e0b)"></div><span class="wf-num">18</span><span class="wf-lbl">Events</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--cmd-bg);border:1px solid var(--cmd)"></div><span class="wf-num">10</span><span class="wf-lbl">Commands</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:linear-gradient(135deg,#fef08a,#fde047)"></div><span class="wf-num">8</span><span class="wf-lbl">Actors</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--pol-bg);border:1px solid var(--pol)"></div><span class="wf-num">10</span><span class="wf-lbl">Policies</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--rm-bg);border:1px solid var(--rm)"></div><span class="wf-num">7</span><span class="wf-lbl">Read Models</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--ext-bg);border:1px solid var(--ext)"></div><span class="wf-num">4</span><span class="wf-lbl">Externals</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--agg-bg);border:1px solid var(--agg)"></div><span class="wf-num">4</span><span class="wf-lbl">Aggregates</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--hot-bg);border:1px dashed var(--hot)"></div><span class="wf-num">5</span><span class="wf-lbl">Hotspots</span></div>
+    <div class="wf-stat"><div class="wf-dot" style="background:var(--pi-bg);border:1px solid var(--pi)"></div><span class="wf-num">6</span><span class="wf-lbl">Cross-Context Flows</span></div>
+  </div>
+
+</div><!-- /wall -->
+</div><!-- /canvas-wrap -->
+
+</body>
+</html>
