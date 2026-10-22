@@ -130,7 +130,12 @@ def inject_fault(sim_state, turbine_id, sensor, value):
         # Both sensors are now overridden
     """
     # TODO: implement this function
-    pass
+    if turbine_id not in sim_state:
+        raise ValueError(f"Unknown turbine: {turbine_id}")
+    if sim_state[turbine_id]["fault_injection"] is None:
+        sim_state[turbine_id]["fault_injection"] = {}
+    sim_state[turbine_id]["fault_injection"][sensor] = value
+    return None
 
 
 def clear_fault_injection(sim_state, turbine_id):
@@ -150,4 +155,7 @@ def clear_fault_injection(sim_state, turbine_id):
         # generate_reading() now returns normal simulated values again
     """
     # TODO: implement this function
-    pass
+    if turbine_id not in sim_state:
+        raise ValueError(f"Unknown turbine: {turbine_id}")
+    sim_state[turbine_id]["fault_injection"] = None
+    return None

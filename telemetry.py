@@ -166,7 +166,16 @@ def ingest_reading(telemetry_store, reading):
           "sensor": "bearing_temp_c", "level": "CRITICAL", ...}]
     """
     # TODO: implement this function
-    pass
+    error=validate_reading(reading)
+    if error:
+        raise ValueError(", ".join(error))
+    telemetry_store["latest_readings"][reading["turbine_id"]] = reading
+    new_alerts = check_thresholds(reading)
+    for alert in new_alerts:
+        telemetry_store["alert_counter"] += 1
+        alert["alert_id"] = f"ALT-{telemetry_store['alert_counter']:04d}"
+        telemetry_store["alert_log"].append(alert)
+    return new_alerts
 
 
 # ─────────────────────────────────────────────────────────────────────────────

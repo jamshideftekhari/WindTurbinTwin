@@ -1,0 +1,40 @@
+# Turbine Registry — Python dependencies
+#
+# Install with:
+#   pip install --prefer-binary -r requirements.txt
+#
+# --prefer-binary tells pip to always take a pre-built wheel over a source
+# distribution.  This avoids Rust / Cargo compilation on Python 3.13 / 3.14
+# where some packages may not yet have compiled wheels cached locally.
+#
+# If a package still fails because no wheel exists for your Python version,
+# fall back to Python 3.12:
+#   py -3.12 -m venv .venv
+#   .venv\Scripts\activate
+#   pip install --prefer-binary -r requirements.txt
+
+# ── Web framework ──────────────────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+
+# ── Data validation (pydantic-core is Rust — needs a recent wheel) ─────────────
+pydantic[email]>=2.9.0
+pydantic-settings>=2.3.0
+
+# ── Database ───────────────────────────────────────────────────────────────────
+sqlalchemy[asyncio]>=2.0.29
+aiosqlite>=0.20.0
+
+# ── MQTT ───────────────────────────────────────────────────────────────────────
+aiomqtt>=1.2.1
+
+# ── Auth  (pure Python — no Rust) ─────────────────────────────────────────────
+PyJWT>=2.9.0
+
+# ── HTTP / forms ──────────────────────────────────────────────────────────────
+python-multipart>=0.0.9
+httpx>=0.27.0
+
+# ── Testing ────────────────────────────────────────────────────────────────────
+pytest>=8.2.0
+pytest-asyncio>=0.23.6

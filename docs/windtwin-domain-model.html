@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WindCore IIoT — Domain Model</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07090c;
+    --surface: #0d1117;
+    --surface2: #131b24;
+    --border: #1e2d3d;
+    --text: #d8e8f0;
+    --muted: #5a7a90;
+    --green:  #22d45a;
+    --green-dim:    rgba(34,212,90,0.10);
+    --green-border: rgba(34,212,90,0.25);
+    --blue:  #38b6ff;
+    --blue-dim:    rgba(56,182,255,0.10);
+    --blue-border: rgba(56,182,255,0.25);
+    --amber: #f59e0b;
+    --amber-dim:    rgba(245,158,11,0.10);
+    --amber-border: rgba(245,158,11,0.25);
+    --purple: #a78bfa;
+    --purple-dim:    rgba(167,139,250,0.10);
+    --purple-border: rgba(167,139,250,0.25);
+    --red: #ef4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.025) 2px, rgba(0,0,0,0.025) 4px
+    );
+    pointer-events: none; z-index: 999;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 44px;
+    display: flex; align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap; gap: 14px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .brand-icon {
+    width: 42px; height: 42px;
+    border: 1.5px solid var(--green-border);
+    border-radius: 8px;
+    background: var(--green-dim);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .brand-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 17px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted);
+    letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1px;
+  }
+
+  .doc-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--purple);
+    letter-spacing: 0.12em; text-transform: uppercase;
+    border: 1px solid var(--purple-border);
+    padding: 4px 14px; border-radius: 3px;
+    background: var(--purple-dim);
+  }
+
+  .pad { padding: 36px 44px; }
+
+  .sh { margin-bottom: 32px; }
+
+  .sh-eye {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--green); margin-bottom: 7px;
+  }
+
+  .sh-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 34px; font-weight: 800;
+    letter-spacing: 0.02em; text-transform: uppercase;
+    line-height: 1; margin-bottom: 8px;
+  }
+
+  .sh-sub {
+    font-size: 13px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-weight: 300;
+    max-width: 780px; line-height: 1.75;
+  }
+
+  .sh-sub strong { color: var(--text); }
+
+  .diagram-wrap {
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px 20px;
+    margin-bottom: 48px;
+  }
+
+  .diagram-wrap svg {
+    display: block;
+    min-width: 1070px;
+  }
+
+  .section-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    margin-bottom: 18px; color: var(--text);
+  }
+
+  .enum-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 48px;
+  }
+
+  .enum-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .enum-header {
+    padding: 9px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .enum-body {
+    padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+
+  .ev {
+    display: flex; align-items: baseline; gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+  }
+
+  .ev-pip { width: 6px; height: 6px; border-radius: 1px; flex-shrink: 0; margin-top: 3px; }
+  .ev-name { color: var(--text); }
+  .ev-desc { color: var(--muted); font-size: 9px; }
+
+  .rules-list {
+    list-style: none;
+    display: flex; flex-direction: column; gap: 8px;
+    margin-bottom: 48px;
+  }
+
+  .rules-list li {
+    display: flex; align-items: flex-start; gap: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 9px 14px;
+    line-height: 1.6;
+    max-width: 860px;
+  }
+
+  .rules-list li .rnum {
+    color: var(--green); font-weight: 600; flex-shrink: 0; min-width: 16px;
+  }
+
+  .rules-list li strong { color: var(--text); }
+
+  .callout {
+    background: var(--surface2);
+    border-left: 3px solid var(--green);
+    border-radius: 0 6px 6px 0;
+    padding: 13px 18px;
+    font-size: 12px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-weight: 300;
+    line-height: 1.8; margin-bottom: 28px; max-width: 860px;
+  }
+
+  .callout strong { color: var(--text); }
+  .callout.blue { border-left-color: var(--blue); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="brand">
+    <div class="brand-icon">🌬️</div>
+    <div>
+      <div class="brand-name">WindCore IIoT</div>
+      <div class="brand-sub">Wind Turbine Digital Twin</div>
+    </div>
+  </div>
+  <div class="doc-tag">◼ Domain Model</div>
+</header>
+
+<main class="pad">
+
+  <div class="sh">
+    <div class="sh-eye">Architecture · v1.0</div>
+    <h1 class="sh-title">Domain Model</h1>
+    <p class="sh-sub">
+      All entities, value objects, and data flows for the three core services plus the simulator hardware abstraction.<br>
+      <strong>No service imports another</strong> — all cross-service wiring is explicit in <strong>main.py</strong>.
+    </p>
+  </div>
+
+  <!-- ── MAIN DIAGRAM ── -->
+  <div class="diagram-wrap">
+    <svg viewBox="0 0 1075 775" xmlns="http://www.w3.org/2000/svg"
+         style="width:100%;max-width:1075px;height:auto;font-family:'JetBrains Mono',monospace;">
+      <defs>
+        <marker id="arr"   markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#5a7a90"/></marker>
+        <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#ef4444"/></marker>
+        <marker id="arr-g" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#22d45a"/></marker>
+      </defs>
+
+      <!-- ═══════════════════════════════════════════════════════
+           SERVICE 1 — REGISTRY (blue)
+           x=20 y=30 w=255 h=196
+           ═══════════════════════════════════════════════════════ -->
+      <rect x="20"  y="30" width="255" height="196" rx="6" fill="#0d1117" stroke="#26394f" stroke-width="1"/>
+      <rect x="20"  y="30" width="255" height="26"  rx="6" fill="rgba(56,182,255,0.09)" stroke="none"/>
+      <rect x="20"  y="44" width="255" height="12"       fill="rgba(56,182,255,0.09)" stroke="none"/>
+      <line x1="20" y1="56" x2="275"  y2="56" stroke="#1e2d3d"/>
+      <text x="30"  y="48" font-size="10" fill="#38b6ff" font-weight="500" letter-spacing="0.08em">REGISTRY  ·  registry.py</text>
+
+      <text x="30"  y="70" font-size="10.5" fill="#d8e8f0" font-weight="500">TurbineRecord</text>
+      <line x1="30" y1="75" x2="268" y2="75" stroke="#1e2d3d"/>
+
+      <text x="32" y="89"  font-size="9" fill="#5a7a90">turbine_id <tspan fill="#38b6ff"> : str </tspan><tspan fill="#f59e0b"> ← PK</tspan></text>
+      <text x="32" y="102" font-size="9" fill="#5a7a90">name       <tspan fill="#38b6ff"> : str</tspan></text>
+      <text x="32" y="115" font-size="9" fill="#5a7a90">model      <tspan fill="#38b6ff"> : str</tspan></text>
+      <text x="32" y="128" font-size="9" fill="#5a7a90">rated_kw   <tspan fill="#38b6ff"> : int</tspan></text>
+      <text x="32" y="141" font-size="9" fill="#5a7a90">farm       <tspan fill="#38b6ff"> : str</tspan></text>
+      <text x="32" y="154" font-size="9" fill="#5a7a90">gps_lat    <tspan fill="#38b6ff"> : float</tspan></text>
+      <text x="32" y="167" font-size="9" fill="#5a7a90">gps_lon    <tspan fill="#38b6ff"> : float</tspan></text>
+      <text x="32" y="180" font-size="9" fill="#5a7a90">pi_mac     <tspan fill="#38b6ff"> : str</tspan></text>
+      <text x="32" y="193" font-size="9" fill="#5a7a90">pi_mqtt_id <tspan fill="#38b6ff"> : str</tspan></text>
+
+
+      <!-- ═══════════════════════════════════════════════════════
+           SERVICE 4 — SIMULATOR / HAL (purple)
+           x=775 y=30 w=270 h=196
+           ═══════════════════════════════════════════════════════ -->
+      <rect x="775" y="30"  width="270" height="196" rx="6" fill="#0d1117" stroke="#2e2450" stroke-width="1"/>
+      <rect x="775" y="30"  width="270" height="26"  rx="6" fill="rgba(167,139,250,0.09)" stroke="none"/>
+      <rect x="775" y="44"  width="270" height="12"       fill="rgba(167,139,250,0.09)" stroke="none"/>
+      <line x1="775" y1="56" x2="1045" y2="56" stroke="#1e2d3d"/>
+      <text x="785" y="48" font-size="10" fill="#a78bfa" font-weight="500" letter-spacing="0.08em">SIMULATOR  ·  simulator.py</text>
+
+      <text x="785" y="70" font-size="10.5" fill="#d8e8f0" font-weight="500">SimTurbineState</text>
+      <text x="785" y="82" font-size="8.5"  fill="#5a7a90" font-style="italic">(internal — keyed by turbine_id)</text>
+      <line x1="785" y1="87" x2="1038" y2="87" stroke="#1e2d3d"/>
+
+      <text x="787" y="100" font-size="9" fill="#5a7a90">temp_drift      <tspan fill="#a78bfa"> : float</tspan></text>
+      <text x="787" y="113" font-size="9" fill="#5a7a90">vibe_drift      <tspan fill="#a78bfa"> : float</tspan></text>
+      <text x="787" y="126" font-size="9" fill="#5a7a90">fault_injection <tspan fill="#a78bfa"> : dict</tspan><tspan fill="#5a7a90"> | None</tspan></text>
+
+      <line x1="785" y1="138" x2="1038" y2="138" stroke="#1e2d3d"/>
+      <text x="787" y="151" font-size="8.5" fill="#5a7a90" font-style="italic">outputs</text>
+      <text x="787" y="164" font-size="9" fill="#5a7a90">generate_reading() <tspan fill="#a78bfa">→ SensorReading</tspan></text>
+      <text x="787" y="177" font-size="9" fill="#5a7a90">inject_fault()     <tspan fill="#a78bfa">→ None</tspan></text>
+
+
+      <!-- ═══════════════════════════════════════════════════════
+           SHARED ENTITY — SensorReading (dashed, between services)
+           x=365 y=75 w=295 h=155
+           ═══════════════════════════════════════════════════════ -->
+      <rect x="365" y="75" width="295" height="155" rx="6"
+            fill="#0a0d11" stroke="#2a3f54" stroke-width="1" stroke-dasharray="5 3"/>
+      <text x="375" y="92"  font-size="8.5" fill="#5a7a90" font-style="italic">« data event »</text>
+      <text x="375" y="106" font-size="10.5" fill="#d8e8f0" font-weight="500">SensorReading</text>
+      <line x1="375" y1="111" x2="653" y2="111" stroke="#2a3f54"/>
+
+      <text x="377" y="124" font-size="9" fill="#5a7a90">turbine_id     <tspan fill="#d8e8f0"> : str</tspan></text>
+      <text x="377" y="137" font-size="9" fill="#5a7a90">timestamp      <tspan fill="#d8e8f0"> : str</tspan><tspan fill="#5a7a90">  ISO-8601</tspan></text>
+      <text x="377" y="150" font-size="9" fill="#5a7a90">rpm            <tspan fill="#d8e8f0"> : float</tspan></text>
+      <text x="377" y="163" font-size="9" fill="#5a7a90">vibration_g    <tspan fill="#d8e8f0"> : float</tspan></text>
+      <text x="377" y="176" font-size="9" fill="#5a7a90">bearing_temp_c <tspan fill="#d8e8f0"> : float</tspan></text>
+      <text x="377" y="189" font-size="9" fill="#5a7a90">wind_speed_ms  <tspan fill="#d8e8f0"> : float</tspan></text>
+      <text x="377" y="202" font-size="9" fill="#5a7a90">wind_direction <tspan fill="#d8e8f0"> : int</tspan></text>
+      <text x="377" y="215" font-size="9" fill="#5a7a90">loto_state     <tspan fill="#d8e8f0"> : str</tspan></text>
+      <text x="377" y="228" font-size="9" fill="#5a7a90">simulated      <tspan fill="#d8e8f0"> : bool</tspan></text>
+
+
+      <!-- ═══════════════════════════════════════════════════════
+           SERVICE 2 — TELEMETRY INGESTION (amber)
+           x=245 y=300 w=570 h=215
+           ═══════════════════════════════════════════════════════ -->
+      <rect x="245" y="300" width="570" height="215" rx="6" fill="#0d1117" stroke="#3d2f0a" stroke-width="1"/>
+      <rect x="245" y="300" width="570" height="26"  rx="6" fill="rgba(245,158,11,0.09)" stroke="none"/>
+      <rect x="245" y="314" width="570" height="12"       fill="rgba(245,158,11,0.09)" stroke="none"/>
+      <line x1="245" y1="326" x2="815"  y2="326" stroke="#1e2d3d"/>
+      <text x="255" y="318" font-size="10" fill="#f59e0b" font-weight="500" letter-spacing="0.08em">TELEMETRY INGESTION  ·  telemetry.py</text>
+
+      <!-- vertical divider -->
+      <line x1="537" y1="326" x2="537" y2="508" stroke="#1e2d3d"/>
+
+      <!-- TelemetryStore (left) -->
+      <text x="255" y="341" font-size="10.5" fill="#d8e8f0" font-weight="500">TelemetryStore</text>
+      <text x="255" y="353" font-size="8.5" fill="#5a7a90" font-style="italic">« store / aggregate root »</text>
+      <line x1="255" y1="358" x2="529" y2="358" stroke="#1e2d3d"/>
+
+      <text x="257" y="372" font-size="9" fill="#5a7a90">latest_readings <tspan fill="#f59e0b"> : dict</tspan><tspan fill="#5a7a90">  [turbine_id → SensorReading]</tspan></text>
+      <text x="257" y="385" font-size="9" fill="#5a7a90">alert_log       <tspan fill="#f59e0b"> : Alert[]</tspan><tspan fill="#5a7a90">  append-only</tspan></text>
+      <text x="257" y="398" font-size="9" fill="#5a7a90">alert_counter   <tspan fill="#f59e0b"> : int</tspan><tspan fill="#5a7a90">  monotonic</tspan></text>
+
+      <!-- Alert (right) -->
+      <text x="547" y="341" font-size="10.5" fill="#d8e8f0" font-weight="500">Alert</text>
+      <text x="547" y="353" font-size="8.5" fill="#5a7a90" font-style="italic">« entity »</text>
+      <line x1="547" y1="358" x2="808" y2="358" stroke="#1e2d3d"/>
+
+      <text x="549" y="372" font-size="9" fill="#5a7a90">alert_id     <tspan fill="#f59e0b"> : str</tspan><tspan fill="#5a7a90">  ALT-NNNN</tspan></text>
+      <text x="549" y="385" font-size="9" fill="#5a7a90">turbine_id   <tspan fill="#f59e0b"> : str</tspan></text>
+      <text x="549" y="398" font-size="9" fill="#5a7a90">timestamp    <tspan fill="#f59e0b"> : str</tspan></text>
+      <text x="549" y="411" font-size="9" fill="#5a7a90">sensor       <tspan fill="#f59e0b"> : str</tspan></text>
+      <text x="549" y="424" font-size="9" fill="#5a7a90">value        <tspan fill="#f59e0b"> : float</tspan></text>
+      <text x="549" y="437" font-size="9" fill="#5a7a90">level        <tspan fill="#f59e0b"> : str</tspan><tspan fill="#5a7a90">  WARNING | CRITICAL</tspan></text>
+      <text x="549" y="450" font-size="9" fill="#5a7a90">message      <tspan fill="#f59e0b"> : str</tspan></text>
+      <text x="549" y="463" font-size="9" fill="#5a7a90">auto_trip    <tspan fill="#f59e0b"> : bool</tspan></text>
+      <text x="549" y="476" font-size="9" fill="#5a7a90">acknowledged <tspan fill="#f59e0b"> : bool</tspan></text>
+
+
+      <!-- ═══════════════════════════════════════════════════════
+           SERVICE 3 — OPERATIONAL STATE (green)
+           x=50 y=580 w=960 h=190
+           ═══════════════════════════════════════════════════════ -->
+      <rect x="50"  y="580" width="960" height="190" rx="6" fill="#0d1117" stroke="#1a3522" stroke-width="1"/>
+      <rect x="50"  y="580" width="960" height="26"  rx="6" fill="rgba(34,212,90,0.09)" stroke="none"/>
+      <rect x="50"  y="594" width="960" height="12"       fill="rgba(34,212,90,0.09)" stroke="none"/>
+      <line x1="50" y1="606" x2="1010" y2="606" stroke="#1e2d3d"/>
+      <text x="60" y="598" font-size="10" fill="#22d45a" font-weight="500" letter-spacing="0.08em">OPERATIONAL STATE  ·  operational_state.py</text>
+
+      <!-- vertical divider -->
+      <line x1="548" y1="606" x2="548" y2="763" stroke="#1e2d3d"/>
+
+      <!-- TurbineOpState (left) -->
+      <text x="60"  y="621" font-size="10.5" fill="#d8e8f0" font-weight="500">TurbineOpState</text>
+      <text x="60"  y="633" font-size="8.5"  fill="#5a7a90" font-style="italic">« entity / aggregate root »</text>
+      <line x1="60" y1="638" x2="540" y2="638" stroke="#1e2d3d"/>
+
+      <text x="62" y="652" font-size="9" fill="#5a7a90">turbine_id           <tspan fill="#22d45a"> : str</tspan></text>
+      <text x="62" y="665" font-size="9" fill="#5a7a90">state                <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  (TurbineState)</tspan></text>
+      <text x="62" y="678" font-size="9" fill="#5a7a90">previous_state       <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90"> | None</tspan></text>
+      <text x="62" y="691" font-size="9" fill="#5a7a90">last_transition_time <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  ISO-8601</tspan></text>
+      <text x="62" y="704" font-size="9" fill="#5a7a90">last_changed_by      <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  (Role)</tspan></text>
+      <text x="62" y="717" font-size="9" fill="#5a7a90">loto_locked          <tspan fill="#22d45a"> : bool</tspan></text>
+      <text x="62" y="730" font-size="9" fill="#5a7a90">consecutive_rpm_zero <tspan fill="#22d45a"> : int</tspan></text>
+      <text x="62" y="743" font-size="9" fill="#5a7a90">curtailment_cause    <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90"> | None</tspan></text>
+
+      <!-- TransitionLogEntry (right) -->
+      <text x="560" y="621" font-size="10.5" fill="#d8e8f0" font-weight="500">TransitionLogEntry</text>
+      <text x="560" y="633" font-size="8.5"  fill="#5a7a90" font-style="italic">« value object / audit record — append-only »</text>
+      <line x1="560" y1="638" x2="1003" y2="638" stroke="#1e2d3d"/>
+
+      <text x="562" y="652" font-size="9" fill="#5a7a90">log_id     <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  TRN-NNNN</tspan></text>
+      <text x="562" y="665" font-size="9" fill="#5a7a90">turbine_id <tspan fill="#22d45a"> : str</tspan></text>
+      <text x="562" y="678" font-size="9" fill="#5a7a90">from_state <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  (TurbineState)</tspan></text>
+      <text x="562" y="691" font-size="9" fill="#5a7a90">to_state   <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  (TurbineState)</tspan></text>
+      <text x="562" y="704" font-size="9" fill="#5a7a90">role       <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  (Role)</tspan></text>
+      <text x="562" y="717" font-size="9" fill="#5a7a90">reason     <tspan fill="#22d45a"> : str</tspan></text>
+      <text x="562" y="730" font-size="9" fill="#5a7a90">timestamp  <tspan fill="#22d45a"> : str</tspan><tspan fill="#5a7a90">  ISO-8601</tspan></text>
+
+
+      <!-- ═══════════════════════════════════════════════════════
+           ARROWS
+           ═══════════════════════════════════════════════════════ -->
+
+      <!-- 1. Registry → Simulator  (startup: turbine_ids) -->
+      <line x1="275" y1="50" x2="775" y2="50"
+            stroke="#2a3f54" stroke-width="1.5" stroke-dasharray="6 3"
+            marker-end="url(#arr)"/>
+      <text x="525" y="44" font-size="8.5" fill="#5a7a90" text-anchor="middle">turbine_ids  (startup seed)</text>
+
+      <!-- 2. Simulator → SensorReading  (produces) -->
+      <line x1="775" y1="140" x2="660" y2="140"
+            stroke="#5a7a90" stroke-width="1.5"
+            marker-end="url(#arr)"/>
+      <text x="717" y="134" font-size="8.5" fill="#5a7a90" text-anchor="middle">produces</text>
+
+      <!-- 3. SensorReading → Telemetry  (ingest_reading) -->
+      <line x1="512" y1="230" x2="512" y2="300"
+            stroke="#5a7a90" stroke-width="1.5"
+            marker-end="url(#arr)"/>
+      <text x="518" y="266" font-size="8.5" fill="#5a7a90" text-anchor="start">ingest_reading()</text>
+
+      <!-- 4. Telemetry → OpState  (P1 auto-trip) — red -->
+      <line x1="532" y1="515" x2="532" y2="580"
+            stroke="#ef4444" stroke-width="1.5"
+            marker-end="url(#arr-r)"/>
+      <text x="538" y="550" font-size="8.5" fill="#ef4444" text-anchor="start">auto_trip=True  →  handle_p1_trip()</text>
+
+      <!-- 5. OpState → Simulator  (current_op_state feedback) — green -->
+      <!-- path: right edge of OpState → right → up → left to Simulator right edge -->
+      <path d="M 1010,672  L 1054,672  L 1054,140  L 1045,140"
+            stroke="#22d45a" stroke-width="1.5" fill="none"
+            marker-end="url(#arr-g)"/>
+      <!-- label rotated along vertical segment -->
+      <text x="1058" y="404" font-size="8.5" fill="#22d45a" text-anchor="middle"
+            transform="rotate(-90, 1058, 404)">current_op_state  (each tick)</text>
+
+      <!-- ═══════════════════════════════════════════════════════
+           LEGEND LABELS for service boxes
+           ═══════════════════════════════════════════════════════ -->
+      <text x="20" y="24" font-size="8" fill="#5a7a90" font-style="italic">Service 1</text>
+      <text x="775" y="24" font-size="8" fill="#5a7a90" font-style="italic">Service 4 (Hardware Abstraction Layer)</text>
+      <text x="245" y="294" font-size="8" fill="#5a7a90" font-style="italic">Service 2</text>
+      <text x="50" y="574" font-size="8" fill="#5a7a90" font-style="italic">Service 3</text>
+
+    </svg>
+  </div>
+
+
+  <!-- ── ENUMERATIONS ── -->
+  <div class="section-label">Enumerations &amp; Value Sets</div>
+
+  <div class="callout blue">
+    These are the bounded string values that flow through the system. Defined in <strong>config.py</strong> —
+    edit that file to change thresholds, add states, or adjust role permissions.
+  </div>
+
+  <div class="enum-grid">
+
+    <div class="enum-card">
+      <div class="enum-header" style="color:var(--green);border-bottom-color:var(--green-border);">TurbineState</div>
+      <div class="enum-body">
+        <div class="ev"><div class="ev-pip" style="background:var(--muted)"></div><span class="ev-name">STANDBY</span><span class="ev-desc">Idle, ready to start</span></div>
+        <div class="ev"><div class="ev-pip" style="background:#60a5fa"></div><span class="ev-name">STARTING</span><span class="ev-desc">Spinning up</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--green)"></div><span class="ev-name">RUNNING</span><span class="ev-desc">Generating power</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--muted)"></div><span class="ev-name">STOPPED</span><span class="ev-desc">Gracefully stopped</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">FAULT</span><span class="ev-desc">Tripped by P1 alert</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">CURTAILED</span><span class="ev-desc">Throttled for grid / environment</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--purple)"></div><span class="ev-name">MAINTENANCE</span><span class="ev-desc">LOTO engaged</span></div>
+      </div>
+    </div>
+
+    <div class="enum-card">
+      <div class="enum-header" style="color:var(--amber);border-bottom-color:var(--amber-border);">AlertLevel</div>
+      <div class="enum-body">
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">WARNING</span><span class="ev-desc">Alert raised, no auto action</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">CRITICAL</span><span class="ev-desc">Alert + auto_trip → P1 FAULT</span></div>
+      </div>
+    </div>
+
+    <div class="enum-card">
+      <div class="enum-header" style="color:var(--blue);border-bottom-color:var(--blue-border);">Role</div>
+      <div class="enum-body">
+        <div class="ev"><div class="ev-pip" style="background:var(--blue)"></div><span class="ev-name">OPERATOR</span><span class="ev-desc">Start, stop, curtail</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--blue)"></div><span class="ev-name">MAINTENANCE_PLANNER</span><span class="ev-desc">Lock out stopped turbines</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--blue)"></div><span class="ev-name">SAFETY_OFFICER</span><span class="ev-desc">Return from MAINTENANCE / FAULT</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--green)"></div><span class="ev-name">SYSTEM</span><span class="ev-desc">Automated P1 trips</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--muted)"></div><span class="ev-name">ADMIN</span><span class="ev-desc">No transitions assigned</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--muted)"></div><span class="ev-name">ASSET_MANAGER</span><span class="ev-desc">No transitions assigned</span></div>
+      </div>
+    </div>
+
+    <div class="enum-card">
+      <div class="enum-header" style="color:var(--amber);border-bottom-color:var(--amber-border);">CurtailmentCause</div>
+      <div class="enum-body">
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">GRID</span><span class="ev-desc">Grid operator request</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">NOISE</span><span class="ev-desc">Nighttime residential limits</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">ENVIRONMENTAL</span><span class="ev-desc">Bird / bat activity window</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">WEATHER</span><span class="ev-desc">Wind approaching safe limit</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--amber)"></div><span class="ev-name">MANUAL</span><span class="ev-desc">Operator discretion</span></div>
+      </div>
+    </div>
+
+    <div class="enum-card">
+      <div class="enum-header" style="color:var(--purple);border-bottom-color:var(--purple-border);">LotoState</div>
+      <div class="enum-body">
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">LOCKED</span><span class="ev-desc">Physical lockout active (MAINTENANCE only)</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--green)"></div><span class="ev-name">UNLOCKED</span><span class="ev-desc">Normal operation</span></div>
+      </div>
+    </div>
+
+    <div class="enum-card">
+      <div class="enum-header" style="color:var(--muted);">P1 Sensors (auto-trip)</div>
+      <div class="enum-body">
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">bearing_temp_c</span><span class="ev-desc">Critical ≥ 85 °C</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">vibration_g</span><span class="ev-desc">Critical ≥ 3.0 g</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">rpm</span><span class="ev-desc">Critical ≥ 195 RPM</span></div>
+        <div class="ev"><div class="ev-pip" style="background:var(--red)"></div><span class="ev-name">wind_speed_ms</span><span class="ev-desc">Critical ≥ 25 m/s</span></div>
+      </div>
+    </div>
+
+  </div>
+
+
+  <!-- ── STATE MACHINE TRANSITIONS ── -->
+  <div class="section-label">Allowed State Transitions</div>
+
+  <div class="callout">
+    Enforced by <strong>operational_state.request_transition()</strong>. Every transition checks two guards:
+    <strong>is_transition_allowed()</strong> (topology) and <strong>is_role_permitted()</strong> (authorisation).
+    Both must pass before <strong>apply_transition()</strong> is called.
+  </div>
+
+  <ul class="rules-list">
+    <li><span class="rnum">STANDBY</span>→ <strong>STARTING</strong> (OPERATOR) · <strong>MAINTENANCE</strong> (MAINTENANCE_PLANNER) · <strong>FAULT</strong> (SYSTEM)</li>
+    <li><span class="rnum">STARTING</span>→ <strong>RUNNING</strong> (OPERATOR) · <strong>STANDBY</strong> (OPERATOR) · <strong>FAULT</strong> (SYSTEM)</li>
+    <li><span class="rnum">RUNNING</span>→ <strong>STOPPED</strong> (OPERATOR / SYSTEM) · <strong>FAULT</strong> (SYSTEM) · <strong>CURTAILED</strong> (OPERATOR / SYSTEM)</li>
+    <li><span class="rnum">STOPPED</span>→ <strong>STARTING</strong> (OPERATOR) · <strong>STANDBY</strong> (OPERATOR) · <strong>MAINTENANCE</strong> (MAINTENANCE_PLANNER) · <strong>FAULT</strong> (SYSTEM)</li>
+    <li><span class="rnum">FAULT</span>→ <strong>STOPPED</strong> (OPERATOR) · <strong>MAINTENANCE</strong> (SAFETY_OFFICER)</li>
+    <li><span class="rnum">CURTAILED</span>→ <strong>RUNNING</strong> (OPERATOR) · <strong>STOPPED</strong> (OPERATOR) · <strong>FAULT</strong> (SYSTEM)</li>
+    <li><span class="rnum">MAINTENANCE</span>→ <strong>STANDBY</strong> (SAFETY_OFFICER only)</li>
+  </ul>
+
+
+  <!-- ── BUSINESS RULES ── -->
+  <div class="section-label">Key Business Rules</div>
+
+  <ul class="rules-list">
+    <li><span class="rnum">1</span>A turbine cannot enter <strong>MAINTENANCE</strong> unless <strong>5 consecutive RPM=0 readings</strong> are confirmed (25 s of verified standstill).</li>
+    <li><span class="rnum">2</span>Only a <strong>SAFETY_OFFICER</strong> can return a turbine to service after a MAINTENANCE lockout.</li>
+    <li><span class="rnum">3</span>A turbine cannot go directly from <strong>RUNNING → MAINTENANCE</strong>. It must pass through STOPPED first.</li>
+    <li><span class="rnum">4</span><strong>CRITICAL</strong> threshold alerts set <code>auto_trip=True</code>. main.py calls <strong>handle_p1_trip()</strong> immediately — no human decision required.</li>
+    <li><span class="rnum">5</span><code>loto_locked = True</code> is set automatically when a turbine enters <strong>MAINTENANCE</strong> and cleared on exit.</li>
+    <li><span class="rnum">6</span>No service file imports another service file. <strong>main.py</strong> owns all cross-service wiring.</li>
+  </ul>
+
+</main>
+</body>
+</html>

@@ -172,7 +172,19 @@ def request_transition(state_store, turbine_id, to_state, role):
         {"success": False, "reason": "RUNNING -> MAINTENANCE is not a valid transition"}
     """
     # TODO: implement this function
-    pass
+    entry = get_state(state_store, turbine_id)
+    if entry is None:
+        return {"success": False, "reason": "Turbine not found"}
+
+    from_state = entry["state"]
+    if not is_transition_allowed(from_state, to_state):
+        return {"success": False, "reason": f"{from_state} -> {to_state} is not a valid transition"}
+
+    if not is_role_permitted(from_state, to_state, role):
+        return {"success": False, "reason": f"Role {role} cannot transition {from_state} -> {to_state}"}
+
+    log_entry = apply_transition(state_store, turbine_id, to_state, role, reason="Requested")
+    return {"success": True, "log_entry": log_entry}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -212,7 +224,15 @@ def check_loto_eligibility(state_store, turbine_id, latest_reading):
         check_loto_eligibility(store, "T-001", {"rpm": 45, ...}) # → False (count=0)
     """
     # TODO: implement this function
-    pass
+    entry = get_state(state_store, turbine_id)
+    if entry is None or latest_reading is None:
+        return False
+    if latest_reading["rpm"] == 0:
+        entry["consecutive_rpm_zero"] += 1
+    else:
+        entry["consecutive_rpm_zero"] = 0
+    return entry["consecutive_rpm_zero"] >= 5  
+ 
 
 
 # ─────────────────────────────────────────────────────────────────────────────
